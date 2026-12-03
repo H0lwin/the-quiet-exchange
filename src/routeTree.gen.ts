@@ -10,18 +10,39 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as CanaryRouteImport } from './routes/canary'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as FaqRouteImport } from './routes/faq'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as MessagesRouteImport } from './routes/messages'
+import { Route as MirrorsRouteImport } from './routes/mirrors'
+import { Route as PgpRouteImport } from './routes/pgp'
+import { Route as RegisterRouteImport } from './routes/register'
+import { Route as RulesRouteImport } from './routes/rules'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as ListingIdRouteImport } from './routes/listing.$id'
 import { Route as OrdersIndexRouteImport } from './routes/orders/index'
 import { Route as OrdersIdRouteImport } from './routes/orders/$id'
+import { Route as SupportIndexRouteImport } from './routes/support/index'
 import { Route as VendorNameRouteImport } from './routes/vendor.$name'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CanaryRoute = CanaryRouteImport.update({
+  id: '/canary',
+  path: '/canary',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CartRoute = CartRouteImport.update({
@@ -34,14 +55,54 @@ const CheckoutRoute = CheckoutRouteImport.update({
   path: '/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MessagesRoute = MessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MirrorsRoute = MirrorsRouteImport.update({
+  id: '/mirrors',
+  path: '/mirrors',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PgpRoute = PgpRouteImport.update({
+  id: '/pgp',
+  path: '/pgp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RulesRoute = RulesRouteImport.update({
+  id: '/rules',
+  path: '/rules',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WalletRoute = WalletRouteImport.update({
+  id: '/wallet',
+  path: '/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ListingIdRoute = ListingIdRouteImport.update({
@@ -59,6 +120,11 @@ const OrdersIdRoute = OrdersIdRouteImport.update({
   path: '/orders/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SupportIndexRoute = SupportIndexRouteImport.update({
+  id: '/support/',
+  path: '/support/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VendorNameRoute = VendorNameRouteImport.update({
   id: '/vendor/$name',
   path: '/vendor/$name',
@@ -67,84 +133,161 @@ const VendorNameRoute = VendorNameRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/canary': typeof CanaryRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/dashboard': typeof DashboardRoute
+  '/faq': typeof FaqRoute
+  '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
+  '/mirrors': typeof MirrorsRoute
+  '/pgp': typeof PgpRoute
+  '/register': typeof RegisterRoute
+  '/rules': typeof RulesRoute
   '/search': typeof SearchRoute
+  '/wallet': typeof WalletRoute
   '/listing/$id': typeof ListingIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/vendor/$name': typeof VendorNameRoute
   '/orders/': typeof OrdersIndexRoute
+  '/support/': typeof SupportIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/canary': typeof CanaryRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/dashboard': typeof DashboardRoute
+  '/faq': typeof FaqRoute
+  '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
+  '/mirrors': typeof MirrorsRoute
+  '/pgp': typeof PgpRoute
+  '/register': typeof RegisterRoute
+  '/rules': typeof RulesRoute
   '/search': typeof SearchRoute
+  '/wallet': typeof WalletRoute
   '/listing/$id': typeof ListingIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/vendor/$name': typeof VendorNameRoute
   '/orders': typeof OrdersIndexRoute
+  '/support': typeof SupportIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/canary': typeof CanaryRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/dashboard': typeof DashboardRoute
+  '/faq': typeof FaqRoute
+  '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
+  '/mirrors': typeof MirrorsRoute
+  '/pgp': typeof PgpRoute
+  '/register': typeof RegisterRoute
+  '/rules': typeof RulesRoute
   '/search': typeof SearchRoute
+  '/wallet': typeof WalletRoute
   '/listing/$id': typeof ListingIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/vendor/$name': typeof VendorNameRoute
   '/orders/': typeof OrdersIndexRoute
+  '/support/': typeof SupportIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
+    | '/canary'
     | '/cart'
     | '/checkout'
+    | '/dashboard'
+    | '/faq'
+    | '/login'
     | '/messages'
+    | '/mirrors'
+    | '/pgp'
+    | '/register'
+    | '/rules'
     | '/search'
+    | '/wallet'
     | '/listing/$id'
     | '/orders/$id'
     | '/vendor/$name'
     | '/orders/'
+    | '/support/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
+    | '/canary'
     | '/cart'
     | '/checkout'
+    | '/dashboard'
+    | '/faq'
+    | '/login'
     | '/messages'
+    | '/mirrors'
+    | '/pgp'
+    | '/register'
+    | '/rules'
     | '/search'
+    | '/wallet'
     | '/listing/$id'
     | '/orders/$id'
     | '/vendor/$name'
     | '/orders'
+    | '/support'
   id:
     | '__root__'
     | '/'
+    | '/account'
+    | '/canary'
     | '/cart'
     | '/checkout'
+    | '/dashboard'
+    | '/faq'
+    | '/login'
     | '/messages'
+    | '/mirrors'
+    | '/pgp'
+    | '/register'
+    | '/rules'
     | '/search'
+    | '/wallet'
     | '/listing/$id'
     | '/orders/$id'
     | '/vendor/$name'
     | '/orders/'
+    | '/support/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
+  CanaryRoute: typeof CanaryRoute
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRoute
+  DashboardRoute: typeof DashboardRoute
+  FaqRoute: typeof FaqRoute
+  LoginRoute: typeof LoginRoute
   MessagesRoute: typeof MessagesRoute
+  MirrorsRoute: typeof MirrorsRoute
+  PgpRoute: typeof PgpRoute
+  RegisterRoute: typeof RegisterRoute
+  RulesRoute: typeof RulesRoute
   SearchRoute: typeof SearchRoute
+  WalletRoute: typeof WalletRoute
   ListingIdRoute: typeof ListingIdRoute
   OrdersIdRoute: typeof OrdersIdRoute
   VendorNameRoute: typeof VendorNameRoute
   OrdersIndexRoute: typeof OrdersIndexRoute
+  SupportIndexRoute: typeof SupportIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -154,6 +297,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/canary': {
+      id: '/canary'
+      path: '/canary'
+      fullPath: '/canary'
+      preLoaderRoute: typeof CanaryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cart': {
@@ -170,6 +327,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/messages': {
       id: '/messages'
       path: '/messages'
@@ -177,11 +355,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MessagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mirrors': {
+      id: '/mirrors'
+      path: '/mirrors'
+      fullPath: '/mirrors'
+      preLoaderRoute: typeof MirrorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pgp': {
+      id: '/pgp'
+      path: '/pgp'
+      fullPath: '/pgp'
+      preLoaderRoute: typeof PgpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rules': {
+      id: '/rules'
+      path: '/rules'
+      fullPath: '/rules'
+      preLoaderRoute: typeof RulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/search': {
       id: '/search'
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wallet': {
+      id: '/wallet'
+      path: '/wallet'
+      fullPath: '/wallet'
+      preLoaderRoute: typeof WalletRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/listing/$id': {
@@ -205,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrdersIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/support/': {
+      id: '/support/'
+      path: '/support'
+      fullPath: '/support/'
+      preLoaderRoute: typeof SupportIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/vendor/$name': {
       id: '/vendor/$name'
       path: '/vendor/$name'
@@ -217,14 +437,25 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
+  CanaryRoute: CanaryRoute,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRoute,
+  DashboardRoute: DashboardRoute,
+  FaqRoute: FaqRoute,
+  LoginRoute: LoginRoute,
   MessagesRoute: MessagesRoute,
+  MirrorsRoute: MirrorsRoute,
+  PgpRoute: PgpRoute,
+  RegisterRoute: RegisterRoute,
+  RulesRoute: RulesRoute,
   SearchRoute: SearchRoute,
+  WalletRoute: WalletRoute,
   ListingIdRoute: ListingIdRoute,
   OrdersIdRoute: OrdersIdRoute,
   VendorNameRoute: VendorNameRoute,
   OrdersIndexRoute: OrdersIndexRoute,
+  SupportIndexRoute: SupportIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
