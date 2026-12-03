@@ -12,6 +12,9 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { StoreProvider } from "@/lib/store";
+import { Toaster } from "@/components/ui/sonner";
+import { Header, Footer } from "@/components/market/layout";
 
 function NotFoundComponent() {
   return (
@@ -81,11 +84,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "GreyMarket" },
+      { name: "description", content: "GreyMarket - escrow marketplace for digital goods, software, guides and services." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "GreyMarket" },
+      { property: "og:description", content: "GreyMarket - escrow marketplace for digital goods, software, guides and services." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -124,7 +127,14 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <StoreProvider>
+        <Header />
+        <div className="mx-auto max-w-[1280px] px-3 py-3">
+          <Outlet />
+        </div>
+        <Footer />
+        <Toaster theme="dark" position="bottom-right" toastOptions={{ style: { borderRadius: 2, background: "var(--panel-2)", border: "1px solid var(--border)", color: "var(--foreground)" } }} />
+      </StoreProvider>
     </QueryClientProvider>
   );
 }

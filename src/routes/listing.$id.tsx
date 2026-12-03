@@ -1,0 +1,89 @@
+import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { toast } from "sonner";
+import { LevelBadge, Panel, Price, Thumb, VendorLink } from "@/components/market/bits";
+import { catName, getListing, getVendor, reviewsFor } from "@/lib/mock-data";
+import { shippingOptions, useStore } from "@/lib/store";
+import { pageHead } from "@/lib/head";
+
+export const Route = createFileRoute("/listing/$id")({
+  loader: ({ params }) => { const l = getListing(params.id); if (!l) throw notFound(); return l; },
+  head: ({ loaderData }) => loaderData ? pageHead(loaderData.title, `${loaderData.title} by ${loaderData.vendor}.`) : { meta: [{ title: "Listing | GreyMarket" }, { name: "robots", content: "noindex" }] },
+  component: ListingPage,
+  notFoundComponent: () => <div className="panel p-4">Listing not found. <Link to="/search">Back to listings</Link></div>,
+  errorComponent: () => <div className="panel p-4 text-destructive">Could not load listing.</div>,
+});
+
+const tabs = ["Description", "Shipping & Refund Policy", "Reviews", "Vendor info"] as const;
+
+function ListingPage() {
+  const l = Route.useLoaderData();
+  const v = getVendor(l.vendor)!;
+  const { addToCart } = useStore();
+  const navigate = useNavigate();
+  const [img, setImg] = useState(0);
+  const [qty, setQty] = useState(1);
+  const [ship, setShip] = useState("instant");
+  const [coin, setCoin] = useState<"BTC" | "XMR">("XMR");
+  const [tab, setTab] = useState<(typeof tabs)[number]>("Description");
+  const reviews = reviewsFor(Number(l.id.slice(1)) % 10, 10);
+  const shipUsd = shippingOptions.find((s) => s.id === ship)?.usd ?? 0;
+  const add = () => { addToCart({ listingId: l.id, qty, shipping: ship, coin }); };
+
+  return (
+    <div>
+      <div className="mb-2 text-[12px] text-muted-foreground">
+        <Link to="/">Home</Link> » <Link to="/search" search={{ cat: l.cat }}>{catName(l.cat)}</Link> » <span className="mono">{l.id}</span>
+      </div>
+      <h1 className="mb-2">{l.title}</h1>
+      <div className="grid gap-3 md:grid-cols-[340px_minmax(0,1fr)_240px]">
+        <div>
+          <div className="flex h-[320px] w-full items-center justify-center border border-border bg-field mono text-muted-foreground">[ image {img + 1}/4 · {l.id} ]</div>
+          <div className="mt-1 flex gap-1">
+            {[0, 1, 2, 3].map((i) => <button key={i} onClick={() => setImg(i)} className={i === img ? "outline outline-1 outline-primary" : ""} aria-label={`Image ${i + 1}`}><Thumb id={`${l.id}${i}`} size={56} /></button>)}
+          </div>
+        </div>
+        <Panel title="Purchase">
+          <table className="w-full text-[12px]"><tbody>
+            <tr><td className="w-[120px] py-1 text-muted-foreground">Price</td><td><Price usd={l.price} /></td></tr>
+            <tr><td className="py-1 text-muted-foreground">Stock</td><td>{l.stock > 0 ? <span className="text-success">{l.stock} available</span> : <span className="text-destructive">Out of stock</span>}</td></tr>
+            <tr><td className="py-1 text-muted-foreground">Sold</td><td className="mono">{l.sold}</td></tr>
+            <tr><td className="py-1 text-muted-foreground">Ships</td><td>{l.from} → {l.to}</td></tr>
+            <tr><td className="py-1 text-muted-foreground">Payment type</td><td>{l.escrow ? "Escrow" : "No escrow"}{l.fe ? " / Finalize early allowed" : ""}</td></tr>
+            <tr><td className="py-1 text-muted-foreground">Quantity</td><td><input type="number" min={1} max={l.stock || 1} className="inp w-20" value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} aria-label="Quantity" /></td></tr>
+            <tr><td className="py-1 text-muted-foreground">Shipping</td><td><select className="inp w-full max-w-[280px]" value={ship} onChange={(e) => setShip(e.target.value)} aria-label="Shipping option">{shippingOptions.map((s) => <option key={s.id} value={s.id}>{s.label} (+${s.usd.toFixed(2)})</option>)}</select></td></tr>
+            <tr><td className="py-1 text-muted-foreground">Pay with</td><td>{(["BTC", "XMR"] as const).map((c) => <label key={c} className="mr-3"><input type="radio" checked={coin === c} onChange={() => setCoin(c)} /> {c}</label>)}</td></tr>
+            <tr><td className="py-1 text-muted-foreground">Total</td><td><Price usd={l.price * qty + shipUsd} stacked={false} /></td></tr>
+          </tbody></table>
+          <div className="mt-2 flex gap-2">
+            <button className="btn" disabled={l.stock === 0} onClick={() => { add(); toast("Added to cart"); }}>Add to Cart</button>
+            <button className="btn btn-primary" disabled={l.stock === 0} onClick={() => { add(); navigate({ to: "/checkout" }); }}>Buy Now</button>
+          </div>
+        </Panel>
+        <Panel title="Vendor">
+          <div className="text-[12px] leading-6">
+            <div><Link to="/vendor/$name" params={{ name: v.name }} className="font-bold">{v.name}</Link> <LevelBadge level={v.level} /></div>
+            <div>Rating: <span className="text-success">{v.rating}%</span></div>
+            <div>Completed orders: <span className="mono">{v.sales.toLocaleString()}</span></div>
+            <div>Member since: <span className="mono">{v.joined}</span></div>
+            <div>Last seen: {v.online ? <span className="text-success">{v.lastSeen}</span> : v.lastSeen}</div>
+            <Link to="/messages" className="btn btn-sm mt-1">Message vendor</Link>
+          </div>
+        </Panel>
+      </div>
+      <div className="mt-3 flex flex-wrap border-b border-border text-[12px]">
+        {tabs.map((t) => <button key={t} onClick={() => setTab(t)} className={`-mb-px border border-border px-3 py-1 ${tab === t ? "border-b-background bg-background font-bold text-heading" : "bg-panel hover:bg-accent"}`}>{t}{t === "Reviews" ? ` (${reviews.length})` : ""}</button>)}
+      </div>
+      <div className="border border-t-0 border-border p-3 text-[13px]">
+        {tab === "Description" && <p className="whitespace-pre-line">{l.desc}</p>}
+        {tab === "Shipping & Refund Policy" && <div className="space-y-2"><p>Digital items are delivered via the order page. Delivery time is stated per shipping option.</p><p>Refunds are only granted if the item is not delivered or does not match the description. Open a dispute before the auto-finalize timer (7 days) runs out. Finalized orders cannot be refunded.</p></div>}
+        {tab === "Reviews" && (
+          <table className="tbl"><thead><tr><th>Date</th><th>Rating</th><th>Comment</th><th>Buyer</th></tr></thead>
+            <tbody>{reviews.map((r, i) => <tr key={i}><td className="mono whitespace-nowrap">{r.date}</td><td className={r.rating >= 4 ? "text-success" : "text-primary"}>{r.rating}/5</td><td>{r.comment}</td><td className="mono">{r.buyer}</td></tr>)}</tbody></table>
+        )}
+        {tab === "Vendor info" && <div><p className="mb-2">{v.desc}</p><Link to="/vendor/$name" params={{ name: v.name }}>View full vendor profile »</Link></div>}
+      </div>
+      <div className="mt-2 text-[11px] text-muted-foreground">Listed by <VendorLink name={l.vendor} /> on <span className="mono">{l.posted}</span></div>
+    </div>
+  );
+}
