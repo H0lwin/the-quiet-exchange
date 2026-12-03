@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { WithSidebar } from "@/components/market/layout";
 import { ListingsTable } from "@/components/market/listings-table";
 import { Panel } from "@/components/market/bits";
-import { catName, categories, getVendor, listings } from "@/lib/mock-data";
+import { catName, categories, getVendor, type Listing } from "@/lib/mock-data";
+import { api } from "@/lib/api";
 import { pageHead } from "@/lib/head";
 
 type S = { q?: string; cat?: string; sub?: string; sort?: string; page?: number; adv?: number; min?: number; max?: number; from?: string; to?: string; lvl?: number; esc?: string };
@@ -37,7 +38,10 @@ const PER = 15;
 function SearchPage() {
   const s = Route.useSearch();
   const navigate = Route.useNavigate();
-  let items = listings.filter((l) =>
+  const [remoteListings, setRemoteListings] = useState<Listing[]>([]);
+  const [loadError, setLoadError] = useState("");
+  useEffect(() => { const params = new URLSearchParams(); if (s.q) params.set("q", s.q); if (s.cat) params.set("category", s.cat); api<Listing[]>(`/listings${params.size ? `?${params}` : ""}`).then(setRemoteListings).catch((e: unknown) => setLoadError(e instanceof Error ? e.message : "Could not load listings")); }, [s.q, s.cat]);
+  let items = remoteListings.filter((l) =>
     (!s.q || l.title.toLowerCase().includes(s.q.toLowerCase())) &&
     (!s.cat || l.cat === s.cat) && (!s.sub || l.sub === s.sub) &&
     (s.min === undefined || l.price >= s.min) && (s.max === undefined || l.price <= s.max) &&
@@ -90,6 +94,7 @@ function SearchPage() {
           </Panel>
         </div>
         <div className="min-w-0 flex-1">
+          {loadError && <p className="mb-2 text-destructive">{loadError}</p>}
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2 border border-border bg-panel px-2 py-1 text-[12px]">
             <div>Sort: {sorts.map(([k, t], i) => (
               <span key={k}>{i > 0 && " | "}{sort === k ? <b className="text-heading">{t}</b> : <Link to="." search={(p) => ({ ...p, sort: k, page: 1 })}>{t}</Link>}</span>

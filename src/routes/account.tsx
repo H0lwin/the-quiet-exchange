@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Panel } from "@/components/market/bits";
+import { useState } from "react";
+import { Panel, RequireLogin } from "@/components/market/bits";
+import { api } from "@/lib/api";
+import { useStore } from "@/lib/store";
 import { pageHead } from "@/lib/head";
-
-export const Route = createFileRoute("/account")({
-  head: () => pageHead("Account", "GreyMarket account page."),
-  component: () => <Panel title="Account" className="mx-auto max-w-lg">This page is not finished yet.</Panel>,
-});
+export const Route = createFileRoute("/account")({ head: () => pageHead("Account", "Account settings."), component: () => <RequireLogin><Account /></RequireLogin> });
+function Account() { const { auth } = useStore(); const [current, setCurrent] = useState(""); const [next, setNext] = useState(""); const [note, setNote] = useState(""); const save = async (e: React.FormEvent) => { e.preventDefault(); if (!auth) return; try { await api<void>("/account/password", { method: "PATCH", body: JSON.stringify({ current_password: current, new_password: next }) }, auth.token); setCurrent(""); setNext(""); setNote("Password updated."); } catch (x) { setNote(x instanceof Error ? x.message : "Unable to update password"); } }; return <Panel title="Account settings" className="max-w-lg"><p className="mb-3">Signed in as <b>{auth?.user}</b>.</p><form onSubmit={save} className="space-y-2"><label className="block"><span className="lbl">Current password</span><input className="inp w-full" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></label><label className="block"><span className="lbl">New password</span><input className="inp w-full" type="password" minLength={10} value={next} onChange={(e) => setNext(e.target.value)} required /></label><button className="btn btn-primary">Change password</button>{note && <p className="text-[12px]">{note}</p>}</form></Panel>; }

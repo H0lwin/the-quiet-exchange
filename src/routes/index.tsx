@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { WithSidebar } from "@/components/market/layout";
 import { ListingsTable } from "@/components/market/listings-table";
 import { Panel, Price, Thumb, VendorLink } from "@/components/market/bits";
-import { listings } from "@/lib/mock-data";
+import type { Listing } from "@/lib/mock-data";
+import { api } from "@/lib/api";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/")({
@@ -11,7 +13,10 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const featured = [0, 6, 10, 2, 8, 17].map((i) => listings[i]!);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => { api<Listing[]>("/listings").then(setListings).catch((e: unknown) => setError(e instanceof Error ? e.message : "Could not load listings")); }, []);
+  const featured = listings.slice(0, 6);
   const latest = [...listings].sort((a, b) => b.posted.localeCompare(a.posted)).slice(0, 20);
   return (
     <WithSidebar>
@@ -19,6 +24,7 @@ function Index() {
         <span className="font-bold text-primary">NOTICE:</span> Scheduled maintenance Dec 5, 02:00-03:00 UTC. Always check the <Link to="/mirrors">mirror list</Link> and verify our <Link to="/pgp">PGP key</Link>.
       </div>
       <Panel title="Featured Listings" className="mb-3">
+        {error && <p className="mb-2 text-destructive">{error}</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {featured.map((l) => (
             <div key={l.id} className="border border-border bg-row-alt p-1 hover:bg-accent">
@@ -31,7 +37,7 @@ function Index() {
         </div>
       </Panel>
       <Panel title="Latest Listings" right={<Link to="/search" className="text-[11px] normal-case">View all »</Link>}>
-        <ListingsTable items={latest} />
+        {listings.length ? <ListingsTable items={latest} /> : <p className="text-muted-foreground">Loading listings…</p>}
       </Panel>
     </WithSidebar>
   );

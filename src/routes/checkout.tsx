@@ -6,6 +6,7 @@ import { DEPOSIT_BTC, DEPOSIT_XMR, usdToBtc, usdToXmr } from "@/lib/mock-data";
 import { useStore } from "@/lib/store";
 import { groupCart } from "@/lib/cart";
 import { pageHead } from "@/lib/head";
+import { checkoutRequest } from "@/lib/api";
 
 export const Route = createFileRoute("/checkout")({
   head: () => pageHead("Checkout", "Pay for your order into escrow."),
@@ -13,7 +14,7 @@ export const Route = createFileRoute("/checkout")({
 });
 
 function Checkout() {
-  const { cart, clearCart } = useStore();
+  const { cart, clearCart, auth } = useStore();
   const navigate = useNavigate();
   const { groups, total } = groupCart(cart);
   const [coin, setCoin] = useState<"BTC" | "XMR">(cart[0]?.coin ?? "XMR");
@@ -45,7 +46,11 @@ function Checkout() {
             </div>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">Address valid for 2 hours. Funds are held in escrow until you finalize. {coin === "BTC" ? "3 confirmations required." : "10 confirmations required."}</p>
-          {step === 0 && <button className="btn btn-primary mt-2 w-full" onClick={() => { setStep(1); clearCart(); toast("Payment detected (mock). Funds held in escrow."); }}>I have sent the payment</button>}
+          {step === 0 && <button className="btn btn-primary mt-2 w-full" onClick={async () => {
+            if (!auth) return;
+            try { const order = await checkoutRequest(auth.token); setStep(1); clearCart(); toast(`${order.id}: order created. Payment remains simulated.`); }
+            catch (error) { toast(error instanceof Error ? error.message : "Could not create order"); }
+          }}>I have sent the payment</button>}
           {step >= 1 && <button className="btn mt-2 w-full" onClick={() => navigate({ to: "/orders" })}>View my orders</button>}
         </Panel>
       </div>

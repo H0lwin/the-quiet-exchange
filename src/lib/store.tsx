@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { api, type AuthResponse } from "@/lib/api";
 
 export type CartItem = { listingId: string; qty: number; shipping: string; coin: "BTC" | "XMR" };
-type Auth = { user: string; role: "buyer" | "vendor" } | null;
+type Auth = { user: string; role: "buyer" | "vendor" | "admin"; token: string } | null;
 type Store = {
   auth: Auth;
-  login: (user: string, role?: "buyer" | "vendor") => void;
+  login: (session: AuthResponse) => void;
   logout: () => void;
   setRole: (r: "buyer" | "vendor") => void;
   cart: CartItem[];
@@ -33,16 +34,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value: Store = {
     auth,
-    login: (user, role = "buyer") => setAuth({ user, role }),
+    login: (session) => setAuth({ user: session.user.username, role: session.user.role, token: session.token }),
     logout: () => setAuth(null),
     setRole: (role) => setAuth((a) => (a ? { ...a, role } : a)),
     cart,
-    addToCart: (i) => setCart((c) => {
+    addToCart: (i) => { if (auth) void api(`/cart/${i.listingId}`, { method: "PUT", body: JSON.stringify({ quantity: i.qty }) }, auth.token).catch(() => undefined); setCart((c) => {
       const ex = c.find((x) => x.listingId === i.listingId);
       return ex ? c.map((x) => (x.listingId === i.listingId ? { ...x, qty: x.qty + i.qty } : x)) : [...c, i];
-    }),
-    updateQty: (id, qty) => setCart((c) => c.map((x) => (x.listingId === id ? { ...x, qty: Math.max(1, qty) } : x))),
-    removeFromCart: (id) => setCart((c) => c.filter((x) => x.listingId !== id)),
+    }); },
+    updateQty: (id, qty) => { if (auth) void api(`/cart/${id}`, { method: "PUT", body: JSON.stringify({ quantity: Math.max(1, qty) }) }, auth.token).catch(() => undefined); setCart((c) => c.map((x) => (x.listingId === id ? { ...x, qty: Math.max(1, qty) } : x))); },
+    removeFromCart: (id) => { if (auth) void api(`/cart/${id}`, { method: "DELETE" }, auth.token).catch(() => undefined); setCart((c) => c.filter((x) => x.listingId !== id)); },
     clearCart: () => setCart([]),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

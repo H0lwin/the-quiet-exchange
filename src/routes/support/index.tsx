@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Panel } from "@/components/market/bits";
+import { useEffect, useState } from "react";
+import { Panel, RequireLogin } from "@/components/market/bits";
+import { api } from "@/lib/api";
+import { useStore } from "@/lib/store";
 import { pageHead } from "@/lib/head";
-
-export const Route = createFileRoute("/support/")({
-  head: () => pageHead("Support", "GreyMarket support page."),
-  component: () => <Panel title="Support" className="mx-auto max-w-lg">This page is not finished yet.</Panel>,
-});
+type Ticket = { id: string; subject: string; status: string; updated_at: string };
+export const Route = createFileRoute("/support/")({ head: () => pageHead("Support", "Support tickets."), component: () => <RequireLogin><Support /></RequireLogin> });
+function Support() { const { auth } = useStore(); const [tickets,setTickets] = useState<Ticket[]>([]); const [subject,setSubject] = useState(""); const [message,setMessage] = useState(""); const [note,setNote] = useState(""); const load = () => { if (auth) api<Ticket[]>("/tickets",{},auth.token).then(setTickets).catch((e:unknown) => setNote(e instanceof Error ? e.message : "Could not load tickets")); }; useEffect(load,[auth]); const submit = async (e: React.FormEvent) => { e.preventDefault(); if (!auth) return; try { await api("/tickets", {method:"POST",body:JSON.stringify({subject,message})},auth.token); setSubject("");setMessage("");setNote("Ticket created.");load(); } catch (x) {setNote(x instanceof Error ? x.message : "Could not create ticket");} }; return <div className="grid gap-3 md:grid-cols-[1fr_360px]"><Panel title="My tickets"><table className="tbl"><thead><tr><th>ID</th><th>Subject</th><th>Status</th><th>Updated</th></tr></thead><tbody>{tickets.map((t)=><tr key={t.id}><td className="mono">{t.id}</td><td>{t.subject}</td><td>{t.status}</td><td className="mono">{t.updated_at}</td></tr>)}</tbody></table></Panel><Panel title="Open support ticket"><form className="space-y-2" onSubmit={submit}><input className="inp w-full" placeholder="Subject" value={subject} onChange={(e)=>setSubject(e.target.value)} required/><textarea className="inp h-28 w-full" placeholder="Describe your issue" value={message} onChange={(e)=>setMessage(e.target.value)} required/><button className="btn btn-primary">Submit ticket</button>{note&&<p className="text-[12px]">{note}</p>}</form></Panel></div>; }
