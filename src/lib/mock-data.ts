@@ -157,11 +157,6 @@ export const txs: Tx[] = [
   { date: "2026-11-15 17:05", type: "Refund", coin: "XMR", amount: "+0.2210", conf: "-", txid: "internal:ORD-8F6C51" },
 ];
 
-export const announcements = [
-  { date: "2026-12-01", text: "Scheduled maintenance Dec 5, 02:00-03:00 UTC." },
-  { date: "2026-11-24", text: "New mirror added. Verify with our PGP key." },
-  { date: "2026-11-10", text: "XMR withdrawals fee lowered to 0.0005." },
-];
 export const mirrors = [
   { addr: ONION, verified: true, status: "Online" },
   { addr: "rq4n6kd2wz8ubt5lxe3hpy7cmsjaof9gviw2kn6ztrl4xq8hdpe3ymad.onion", verified: true, status: "Online" },

@@ -1,13 +1,17 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { LevelBadge, Panel, Price, Thumb, VendorLink } from "@/components/market/bits";
-import { catName, getListing, getVendor, reviewsFor } from "@/lib/mock-data";
+import { catName, getVendor, reviewsFor } from "@/lib/mock-data";
+import { api } from "@/lib/api";
 import { shippingOptions, useStore } from "@/lib/store";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/listing/$id")({
-  loader: ({ params }) => { const l = getListing(params.id); if (!l) throw notFound(); return l; },
+  loader: async ({ params }) => {
+    try { return await api<import("@/lib/mock-data").Listing>(`/listings/${params.id}`); }
+    catch { throw notFound(); }
+  },
   head: ({ loaderData }) => loaderData ? pageHead(loaderData.title, `${loaderData.title} by ${loaderData.vendor}.`) : { meta: [{ title: "Listing | GreyMarket" }, { name: "robots", content: "noindex" }] },
   component: ListingPage,
   notFoundComponent: () => <div className="panel p-4">Listing not found. <Link to="/search">Back to listings</Link></div>,
@@ -24,7 +28,7 @@ function ListingPage() {
   const [img, setImg] = useState(0);
   const [qty, setQty] = useState(1);
   const [ship, setShip] = useState("instant");
-  const [coin, setCoin] = useState<"BTC" | "XMR">("XMR");
+  const [coin, setCoin] = useState<"BTC" | "XMR" | "USDT" | "TRX">("XMR");
   const [tab, setTab] = useState<(typeof tabs)[number]>("Description");
   const reviews = reviewsFor(Number(l.id.slice(1)) % 10, 10);
   const shipUsd = shippingOptions.find((s) => s.id === ship)?.usd ?? 0;
@@ -52,7 +56,7 @@ function ListingPage() {
             <tr><td className="py-1 text-muted-foreground">Payment type</td><td>{l.escrow ? "Escrow" : "No escrow"}{l.fe ? " / Finalize early allowed" : ""}</td></tr>
             <tr><td className="py-1 text-muted-foreground">Quantity</td><td><input type="number" min={1} max={l.stock || 1} className="inp w-20" value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} aria-label="Quantity" /></td></tr>
             <tr><td className="py-1 text-muted-foreground">Shipping</td><td><select className="inp w-full max-w-[280px]" value={ship} onChange={(e) => setShip(e.target.value)} aria-label="Shipping option">{shippingOptions.map((s) => <option key={s.id} value={s.id}>{s.label} (+${s.usd.toFixed(2)})</option>)}</select></td></tr>
-            <tr><td className="py-1 text-muted-foreground">Pay with</td><td>{(["BTC", "XMR"] as const).map((c) => <label key={c} className="mr-3"><input type="radio" checked={coin === c} onChange={() => setCoin(c)} /> {c}</label>)}</td></tr>
+            <tr><td className="py-1 text-muted-foreground">Pay with</td><td>{(["BTC", "XMR", "USDT", "TRX"] as const).map((c) => <label key={c} className="mr-3"><input type="radio" checked={coin === c} onChange={() => setCoin(c)} /> {c}</label>)}</td></tr>
             <tr><td className="py-1 text-muted-foreground">Total</td><td><Price usd={l.price * qty + shipUsd} stacked={false} /></td></tr>
           </tbody></table>
           <div className="mt-2 flex gap-2">

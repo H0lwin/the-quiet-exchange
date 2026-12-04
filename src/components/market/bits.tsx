@@ -42,7 +42,7 @@ export function StatusText({ s }: { s: OrderStatus | string }) {
   const cls = s === "Finalized" || s === "Closed" ? "text-success" : s === "Disputed" || s === "Cancelled" ? "text-destructive" : s === "Awaiting Payment" || s === "Open" ? "text-primary" : "text-heading";
   return <span className={`tag ${cls}`}>{s}</span>;
 }
-export function RequireLogin({ children, vendor = false }: { children: ReactNode; vendor?: boolean }) {
+export function RequireLogin({ children, vendor = false, admin = false }: { children: ReactNode; vendor?: boolean; admin?: boolean }) {
   const { auth, setRole } = useStore();
   if (!auth) return (
     <Panel title="Login required" className="mx-auto max-w-md">
@@ -54,6 +54,11 @@ export function RequireLogin({ children, vendor = false }: { children: ReactNode
     <Panel title="Vendor access only" className="mx-auto max-w-md">
       <p className="mb-2 text-muted-foreground">This area is available to vendor accounts. (Mock: switch this session to vendor mode.)</p>
       <button className="btn btn-primary" onClick={() => setRole("vendor")}>Switch to vendor mode</button>
+    </Panel>
+  );
+  if (admin && auth.role !== "admin") return (
+    <Panel title="Administrator access only" className="mx-auto max-w-md">
+      <p className="text-muted-foreground">Your signed-in account does not have the administrator role.</p>
     </Panel>
   );
   return <>{children}</>;

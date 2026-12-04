@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Panel, Price, RequireLogin, Steps } from "@/components/market/bits";
-import { DEPOSIT_BTC, DEPOSIT_XMR, usdToBtc, usdToXmr } from "@/lib/mock-data";
+import { usdToBtc, usdToXmr } from "@/lib/mock-data";
+import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { groupCart } from "@/lib/cart";
 import { pageHead } from "@/lib/head";
@@ -17,10 +18,33 @@ function Checkout() {
   const { cart, clearCart, auth } = useStore();
   const navigate = useNavigate();
   const { groups, total } = groupCart(cart);
-  const [coin, setCoin] = useState<"BTC" | "XMR">(cart[0]?.coin ?? "XMR");
+  const [coin, setCoin] = useState<"BTC" | "XMR" | "USDT" | "TRX">(cart[0]?.coin ?? "XMR");
+  const [payments, setPayments] = useState<{ coin: string; network: string; address: string; label: string }[]>([]);
   const [step, setStep] = useState(0);
-  const addr = coin === "BTC" ? DEPOSIT_BTC : DEPOSIT_XMR;
-  const amount = coin === "BTC" ? usdToBtc(total) : usdToXmr(total);
+  const [amount, setAmount] = useState(coin === "BTC" ? usdToBtc(total) : usdToXmr(total));
+  const [orderId, setOrderId] = useState<string | null>(null);
+  const [status, setStatus] = useState<"pending" | "confirmed" | "error">("pending");
+
+  useEffect(() => {
+    api<{ coin: string; network: string; address: string; label: string }[]>("/payment-addresses")
+      .then(setPayments)
+      .catch(() => undefined);
+  }, []);
+
+  const selected = payments.filter((p) => p.coin === coin);
+  const addr = selected[0]?.address ?? "Payment address not configured";
+
+  useEffect(() => {
+    setAmount(coin === "BTC" ? usdToBtc(total) : usdToXmr(total));
+  }, [coin, total]);
+
+  useEffect(() => {
+    if (step === 1) {
+      setStatus("pending");
+      toast("Payment submitted. Waiting for administrator confirmation.");
+    }
+  }, [step]);
+
   if (cart.length === 0 && step === 0) return <Panel title="Checkout" className="mx-auto max-w-lg">Nothing to check out. <Link to="/search">Browse listings</Link></Panel>;
   return (
     <div className="space-y-3">
@@ -33,7 +57,7 @@ function Checkout() {
           <div className="mt-2 flex justify-end gap-2 text-[13px]">Total: <Price usd={total} /></div>
         </Panel>
         <Panel title="Payment">
-          <div className="mb-2 text-[12px]">Currency: {(["BTC", "XMR"] as const).map((c) => <label key={c} className="mr-3"><input type="radio" checked={coin === c} onChange={() => setCoin(c)} /> {c}</label>)}</div>
+          <div className="mb-2 text-[12px]">Currency: {(["BTC", "XMR", "USDT", "TRX"] as const).map((c) => <label key={c} className="mr-3"><input type="radio" checked={coin === c} onChange={() => setCoin(c)} /> {c}</label>)}</div>
           <div className="flex gap-2">
             <div className="grid h-[110px] w-[110px] shrink-0 grid-cols-7 gap-px border border-border bg-field p-1" aria-label="QR code placeholder">
               {Array.from({ length: 49 }, (_, i) => <div key={i} className={(i * 7 + (i % 5)) % 3 === 0 ? "bg-foreground" : ""} />)}
@@ -48,10 +72,19 @@ function Checkout() {
           <p className="mt-2 text-[11px] text-muted-foreground">Address valid for 2 hours. Funds are held in escrow until you finalize. {coin === "BTC" ? "3 confirmations required." : "10 confirmations required."}</p>
           {step === 0 && <button className="btn btn-primary mt-2 w-full" onClick={async () => {
             if (!auth) return;
-            try { const order = await checkoutRequest(auth.token); setStep(1); clearCart(); toast(`${order.id}: order created. Payment remains simulated.`); }
-            catch (error) { toast(error instanceof Error ? error.message : "Could not create order"); }
+            try {
+              const order = await checkoutRequest(auth.token);
+              setOrderId(order.id);
+              setStep(1);
+              clearCart();
+              toast(`${order.id}: order created. Payment remains simulated.`);
+            } catch (error) {
+              toast(error instanceof Error ? error.message : "Could not create order");
+            }
           }}>I have sent the payment</button>}
-          {step >= 1 && <button className="btn mt-2 w-full" onClick={() => navigate({ to: "/orders" })}>View my orders</button>}
+          {step === 1 && status === "pending" && <div className="mt-2 text-center text-sm text-muted-foreground">Waiting for payment confirmation...</div>}
+          {step === 1 && status === "confirmed" && <button className="btn mt-2 w-full" onClick={() => navigate({ to: "/orders" })}>View my orders</button>}
+          {step >= 1 && status === "error" && <div className="mt-2 text-center text-sm text-red-500">Error checking payment status. Please try again later.</div>}
         </Panel>
       </div>
     </div>

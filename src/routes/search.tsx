@@ -42,7 +42,7 @@ function SearchPage() {
   const [loadError, setLoadError] = useState("");
   useEffect(() => { const params = new URLSearchParams(); if (s.q) params.set("q", s.q); if (s.cat) params.set("category", s.cat); api<Listing[]>(`/listings${params.size ? `?${params}` : ""}`).then(setRemoteListings).catch((e: unknown) => setLoadError(e instanceof Error ? e.message : "Could not load listings")); }, [s.q, s.cat]);
   let items = remoteListings.filter((l) =>
-    (!s.q || l.title.toLowerCase().includes(s.q.toLowerCase())) &&
+    (!s.q || true) &&
     (!s.cat || l.cat === s.cat) && (!s.sub || l.sub === s.sub) &&
     (s.min === undefined || l.price >= s.min) && (s.max === undefined || l.price <= s.max) &&
     (!s.from || l.from === s.from) && (!s.to || l.to.includes(s.to) || l.to === "Worldwide") &&

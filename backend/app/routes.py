@@ -16,12 +16,17 @@ def body(): return request.get_json(silent=True) or {}
 def listing_contract(item):
     """Field names deliberately mirror src/lib/mock-data.ts in the frontend."""
     data = dict(item)
+    db = get_db()
+    images = rows(db.execute("SELECT url,sort_order,is_primary FROM listing_images WHERE listing_id=? ORDER BY is_primary DESC,sort_order,id", (data["id"],)))
     return {
-        "id": data["id"], "title": data["title"], "cat": data.get("category_slug"), "sub": "",
+        "id": data["id"], "title": data["title"], "cat": data.get("category_slug"), "category_id": data.get("category_id"), "sub": "",
         "vendor": data["vendor"], "price": data["price_usd"], "stock": data["stock"],
-        "sold": data.get("sales", 0), "from": data.get("ships_from", "Worldwide"), "to": "Worldwide",
-        "escrow": True, "fe": False, "posted": data["created_at"][:10],
+        "sold": data.get("sales", 0), "from": data.get("ships_from", "Worldwide"), "to": data.get("ships_to", "Worldwide"),
+        "escrow": bool(data.get("escrow", 1)), "fe": bool(data.get("finalize_early", 0)),
+        "posted": data["created_at"][:10],
+        "refundPolicy": data.get("refund_policy", ""), "digitalDelivery": data.get("digital_delivery", ""),
         "rating": data.get("rating", 0), "desc": data["description"],
+        "images": images
     }
 
 
@@ -33,13 +38,15 @@ def audit(action, target):
 @api.post("/auth/register")
 def register():
     data = body(); username = str(data.get("username", "")).strip(); password = str(data.get("password", ""))
-    if len(username) < 3 or len(username) > 40 or len(password) < 10:
-        return jsonify(error="username must be 3-40 chars and password at least 10 chars"), 400
+    if len(username) < 3 or len(username) > 40 or len(password) < 4:
+        return jsonify(error="username must be 3-40 chars and password at least 4 chars"), 400
     db = get_db()
     try:
         cursor = db.execute("INSERT INTO users (username,password_hash) VALUES (?,?)", (username, generate_password_hash(password)))
         db.execute("INSERT INTO wallets(user_id,coin,available,deposit_address) VALUES (?, 'BTC', 0, ?)", (cursor.lastrowid, "btc_demo_" + uuid.uuid4().hex))
         db.execute("INSERT INTO wallets(user_id,coin,available,deposit_address) VALUES (?, 'XMR', 0, ?)", (cursor.lastrowid, "xmr_demo_" + uuid.uuid4().hex))
+        db.execute("INSERT INTO wallets(user_id,coin,available,deposit_address) VALUES (?, 'USDT', 0, ?)", (cursor.lastrowid, "usdt_demo_" + uuid.uuid4().hex))
+        db.execute("INSERT INTO wallets(user_id,coin,available,deposit_address) VALUES (?, 'TRX', 0, ?)", (cursor.lastrowid, "trx_demo_" + uuid.uuid4().hex))
         db.commit()
     except Exception:
         return jsonify(error="username is unavailable"), 409
@@ -60,16 +67,6 @@ def login():
 def me(): return jsonify(user=dict(g.user))
 
 
-@api.patch("/account/password")
-@require_auth()
-def change_password():
-    data = body(); current = str(data.get("current_password", "")); new = str(data.get("new_password", ""))
-    db = get_db(); user = db.execute("SELECT password_hash FROM users WHERE id=?", (g.user["id"],)).fetchone()
-    if not check_password_hash(user["password_hash"], current): return jsonify(error="current password is incorrect"), 400
-    if len(new) < 10: return jsonify(error="new password must be at least 10 characters"), 400
-    db.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(new),g.user["id"])); db.commit(); return "", 204
-
-
 @api.get("/categories")
 def categories():
     db = get_db()
@@ -84,18 +81,23 @@ def categories():
 def listings():
     db = get_db(); category = request.args.get("category"); query = request.args.get("q", "").strip()
     sql = """SELECT l.*, c.slug AS category_slug,c.name AS category_name,u.username AS vendor,
-             vp.rating,vp.sales,vp.ships_from FROM listings l JOIN users u ON u.id=l.vendor_id
+             vp.rating,vp.ships_from FROM listings l JOIN users u ON u.id=l.vendor_id
              LEFT JOIN categories c ON c.id=l.category_id LEFT JOIN vendor_profiles vp ON vp.user_id=u.id WHERE l.status='active'"""
     params = []
     if category: sql += " AND c.slug=?"; params.append(category)
-    if query: sql += " AND (l.title LIKE ? OR l.description LIKE ?)"; params += [f"%{query}%", f"%{query}%"]
-    sql += " ORDER BY l.created_at DESC"
+    if query:
+        needle = f"%{query}%"
+        sql += " AND (l.title LIKE ? OR l.description LIKE ? OR c.name LIKE ? OR c.slug LIKE ?)"; params += [needle,needle,needle,needle]
+        escaped = query.lower().replace("'", "''")
+        sql += " ORDER BY CASE WHEN LOWER(l.title) LIKE '%" + escaped + "%' THEN 0 WHEN LOWER(c.name) LIKE '%" + escaped + "%' THEN 1 WHEN LOWER(l.description) LIKE '%" + escaped + "%' THEN 2 ELSE 3 END, l.created_at DESC"
+    else:
+        sql += " ORDER BY l.created_at DESC"
     return jsonify([listing_contract(item) for item in db.execute(sql, params)])
 
 
 @api.get("/listings/<listing_id>")
 def listing(listing_id):
-    item = get_db().execute("""SELECT l.*,c.slug AS category_slug,c.name AS category_name,u.username AS vendor,vp.rating,vp.sales,vp.ships_from
+    item = get_db().execute("""SELECT l.*,c.slug AS category_slug,c.name AS category_name,u.username AS vendor,vp.rating,vp.ships_from
         FROM listings l JOIN users u ON u.id=l.vendor_id LEFT JOIN categories c ON c.id=l.category_id LEFT JOIN vendor_profiles vp ON vp.user_id=u.id
         WHERE l.id=? AND l.status='active'""", (listing_id,)).fetchone()
     return (jsonify(listing_contract(item)), 200) if item else (jsonify(error="listing not found"), 404)
@@ -118,11 +120,6 @@ def vendor(name):
 def content_page(slug):
     page = get_db().execute("SELECT slug,title,content,updated_at FROM content_pages WHERE slug=?", (slug,)).fetchone()
     return (jsonify(dict(page)), 200) if page else (jsonify(error="page not found"), 404)
-
-
-@api.get("/announcements")
-def announcements():
-    return jsonify(rows(get_db().execute("SELECT id,title,text,created_at AS date FROM announcements WHERE active=1 ORDER BY created_at DESC")))
 
 
 @api.get("/cart")
@@ -162,7 +159,7 @@ def checkout():
         db.execute("INSERT INTO order_items VALUES (?,?,?,?,?)", (order_id, i["listing_id"], i["title"], i["quantity"], i["price_usd"]))
         db.execute("UPDATE listings SET stock=stock-? WHERE id=?", (i["quantity"], i["listing_id"]))
     db.execute("DELETE FROM carts WHERE user_id=?", (g.user["id"],)); db.commit()
-    return jsonify(id=order_id, status="awaiting_payment", total_usd=total), 201
+    return jsonify(id=order_id, status="awaiting_payment_confirmation", total_usd=total, notification="Payment submitted. Waiting for payment confirmation.", confirmed=False), 201
 
 
 @api.get("/orders")
@@ -205,7 +202,7 @@ def withdrawal():
     data = body(); coin = data.get("coin"); destination = str(data.get("destination", "")).strip()
     try: amount = float(data.get("amount"))
     except (TypeError, ValueError): return jsonify(error="amount is invalid"), 400
-    if coin not in ("BTC", "XMR") or amount <= 0 or len(destination) < 12: return jsonify(error="coin, positive amount and destination are required"), 400
+    if coin not in ("BTC", "XMR", "USDT", "TRX") or amount <= 0 or len(destination) < 12: return jsonify(error="coin, positive amount and destination are required"), 400
     db = get_db(); balance = db.execute("SELECT available FROM wallets WHERE user_id=? AND coin=?", (g.user["id"], coin)).fetchone()
     if not balance or amount > balance["available"]: return jsonify(error="insufficient balance"), 409
     tx_id = "WD-" + uuid.uuid4().hex[:12].upper(); db.execute("UPDATE wallets SET available=available-? WHERE user_id=? AND coin=?", (amount,g.user["id"],coin)); db.execute("INSERT INTO transactions(id,user_id,type,coin,amount,status,destination) VALUES (?,?,'withdrawal',?,?,'pending',?)", (tx_id,g.user["id"],coin,-amount,destination)); db.commit()
@@ -299,8 +296,19 @@ def create_listing():
     try: price = float(data["price_usd"]); stock = int(data["stock"])
     except (TypeError, ValueError): return jsonify(error="price_usd and stock are invalid"), 400
     if price < 0 or stock < 0: return jsonify(error="price_usd and stock cannot be negative"), 400
-    listing_id = "L" + uuid.uuid4().hex[:8].upper(); db = get_db()
-    db.execute("INSERT INTO listings(id,title,description,category_id,vendor_id,price_usd,stock,status) VALUES (?,?,?,?,?,?,?,?)", (listing_id, str(data["title"]).strip(), str(data.get("description", "")), data["category_id"], g.user["id"], price, stock, "pending" if g.user["role"] == "vendor" else "active")); db.commit()
+    db = get_db()
+    category = db.execute("SELECT id FROM categories WHERE id=? AND enabled=1", (data["category_id"],)).fetchone()
+    if not category:
+        return jsonify(error="category not found or disabled"), 400
+    listing_id = "L" + uuid.uuid4().hex[:8].upper()
+    db.execute("""INSERT INTO listings(id,title,description,category_id,vendor_id,price_usd,stock,status,ships_from,ships_to,escrow,finalize_early,refund_policy,digital_delivery)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+      listing_id, str(data["title"]).strip(), str(data.get("description", "")), data["category_id"], g.user["id"], price, stock,
+      "pending" if g.user["role"] == "vendor" else "active", str(data.get("ships_from","Worldwide")), str(data.get("ships_to","Worldwide")),
+      int(bool(data.get("escrow",True))), int(bool(data.get("finalize_early",False))), str(data.get("refund_policy","")), str(data.get("digital_delivery",""))))
+    image_urls = [str(url).strip() for url in data.get("images",[]) if str(url).strip()] if isinstance(data.get("images",[]),list) else []
+    for index,url in enumerate(image_urls): db.execute("INSERT INTO listing_images(listing_id,url,sort_order,is_primary) VALUES (?,?,?,?)", (listing_id,url,index,index==0))
+    db.commit()
     if g.user["role"] == "admin": audit("create_listing", listing_id)
     return jsonify(id=listing_id), 201
 
@@ -308,15 +316,22 @@ def create_listing():
 @api.patch("/admin/listings/<listing_id>")
 @require_auth("admin", "vendor")
 def update_listing(listing_id):
-    data = body(); allowed = {"title", "description", "category_id", "price_usd", "stock", "status"}
+    data = body(); allowed = {"title", "description", "category_id", "price_usd", "stock", "status", "ships_from", "ships_to", "escrow", "finalize_early", "refund_policy", "digital_delivery"}
     changes = {k: v for k, v in data.items() if k in allowed}
     if not changes: return jsonify(error="no editable fields supplied"), 400
     db = get_db(); record = db.execute("SELECT vendor_id FROM listings WHERE id=?", (listing_id,)).fetchone()
     if not record: return jsonify(error="listing not found"), 404
     if g.user["role"] != "admin" and record["vendor_id"] != g.user["id"]: return jsonify(error="insufficient permissions"), 403
     if g.user["role"] != "admin": changes.pop("status", None)
+    if "category_id" in changes:
+        category = db.execute("SELECT id FROM categories WHERE id=? AND enabled=1", (changes["category_id"],)).fetchone()
+        if not category: return jsonify(error="category not found or disabled"), 400
     set_sql = ", ".join(f"{key}=?" for key in changes)
     db.execute(f"UPDATE listings SET {set_sql} WHERE id=?", [*changes.values(), listing_id])
+    if "images" in data:
+        image_urls = [str(url).strip() for url in data.get("images",[]) if str(url).strip()] if isinstance(data.get("images",[]),list) else []
+        db.execute("DELETE FROM listing_images WHERE listing_id=?", (listing_id,))
+        for index,url in enumerate(image_urls): db.execute("INSERT INTO listing_images(listing_id,url,sort_order,is_primary) VALUES (?,?,?,?)", (listing_id,url,index,index==0))
     if g.user["role"] == "admin": audit("update_listing", listing_id)
     db.commit(); return "", 204
 
@@ -330,10 +345,32 @@ def update_content(slug):
     return "", 204
 
 
-@api.get("/admin/audit-log")
+@api.get("/admin/overview")
 @require_auth("admin")
-def audit_log():
-    return jsonify(rows(get_db().execute("SELECT a.id,a.action,a.target,a.ip_hash,a.created_at,u.username AS admin FROM audit_log a LEFT JOIN users u ON u.id=a.admin_id ORDER BY a.created_at DESC LIMIT 200")))
+def admin_overview():
+    db = get_db()
+    def count(table, where=""):
+        return db.execute(f"SELECT COUNT(*) FROM {table} {where}").fetchone()[0]
+    revenue = db.execute("SELECT COALESCE(SUM(total_usd),0) FROM orders").fetchone()[0]
+    paid_revenue = db.execute("SELECT COALESCE(SUM(total_usd),0) FROM orders WHERE status NOT IN ('cancelled','disputed')").fetchone()[0]
+    top_sellers = rows(db.execute("""SELECT l.id,l.title,COALESCE(SUM(oi.quantity),0) AS sold,COALESCE(SUM(oi.quantity*oi.unit_price),0) AS revenue
+      FROM listings l LEFT JOIN order_items oi ON oi.listing_id=l.id GROUP BY l.id,l.title ORDER BY sold DESC,revenue DESC LIMIT 5"""))
+    recent_revenue = rows(db.execute("SELECT substr(created_at,1,10) AS date,COALESCE(SUM(total_usd),0) AS revenue FROM orders WHERE status NOT IN ('cancelled','disputed') GROUP BY substr(created_at,1,10) ORDER BY date DESC LIMIT 14"))
+    return jsonify(
+        users=count("users"), listings=count("listings"), active_listings=count("listings", "WHERE status='active'"),
+        pending_listings=count("listings", "WHERE status='pending'"), orders=count("orders"),
+        tickets=count("tickets", "WHERE status!='Closed'"), transactions=count("transactions", "WHERE status='pending'"),
+        revenue_usd=revenue, paid_revenue_usd=paid_revenue, top_sellers=top_sellers, recent_revenue=recent_revenue
+    )
+
+
+@api.get("/admin/listings")
+@require_auth("admin")
+def admin_listings():
+    db = get_db()
+    return jsonify(rows(db.execute("""SELECT l.id,l.title,l.description,l.category_id,l.vendor_id,l.price_usd,l.stock,l.status,l.created_at,
+        c.name AS category,u.username AS vendor FROM listings l LEFT JOIN categories c ON c.id=l.category_id
+        JOIN users u ON u.id=l.vendor_id ORDER BY l.created_at DESC""")))
 
 
 @api.get("/admin/users")
@@ -352,44 +389,172 @@ def admin_update_user(user_id):
     audit("change_user_role", str(user_id)); db.commit(); return "", 204
 
 
-@api.get("/admin/categories")
+@api.post("/admin/users")
 @require_auth("admin")
-def admin_categories():
-    return jsonify(rows(get_db().execute("SELECT id,slug,name,parent_id,enabled,sort_order FROM categories ORDER BY sort_order,name")))
-
-
-@api.post("/admin/categories")
-@require_auth("admin")
-def admin_create_category():
-    data = body(); slug = str(data.get("slug", "")).strip().lower(); name = str(data.get("name", "")).strip()
-    if not slug.replace("-", "").isalnum() or not name: return jsonify(error="valid slug and name are required"), 400
+def admin_create_user():
+    data = body(); username = str(data.get("username", "")).strip(); password = str(data.get("password", "")); role = data.get("role", "buyer")
+    if len(username) < 3 or len(username) > 40 or len(password) < 4: return jsonify(error="username must be 3-40 chars and password at least 4 chars"), 400
+    if role not in ("buyer", "vendor", "admin"): return jsonify(error="invalid role"), 400
     db = get_db()
-    try: cursor = db.execute("INSERT INTO categories(slug,name,parent_id,enabled,sort_order) VALUES (?,?,?,?,?)", (slug,name,data.get("parent_id"),int(bool(data.get("enabled",True))),int(data.get("sort_order",0))))
-    except Exception: return jsonify(error="category slug is already in use"), 409
-    audit("create_category", slug); db.commit(); return jsonify(id=cursor.lastrowid), 201
+    try:
+        cursor = db.execute("INSERT INTO users(username,password_hash,role) VALUES (?,?,?)", (username, generate_password_hash(password), role))
+        db.execute("INSERT INTO wallets(user_id,coin,available,deposit_address) VALUES (?, 'BTC', 0, ?)", (cursor.lastrowid, "btc_demo_" + uuid.uuid4().hex))
+        db.execute("INSERT INTO wallets(user_id,coin,available,deposit_address) VALUES (?, 'XMR', 0, ?)", (cursor.lastrowid, "xmr_demo_" + uuid.uuid4().hex))
+        db.execute("INSERT INTO wallets(user_id,coin,available,deposit_address) VALUES (?, 'USDT', 0, ?)", (cursor.lastrowid, "usdt_demo_" + uuid.uuid4().hex))
+        db.execute("INSERT INTO wallets(user_id,coin,available,deposit_address) VALUES (?, 'TRX', 0, ?)", (cursor.lastrowid, "trx_demo_" + uuid.uuid4().hex))
+        if role == "vendor": db.execute("INSERT OR IGNORE INTO vendor_profiles(user_id) VALUES (?)", (cursor.lastrowid,))
+    except Exception:
+        return jsonify(error="username is unavailable"), 409
+    audit("create_user", username); db.commit(); return jsonify(id=cursor.lastrowid), 201
 
 
-@api.patch("/admin/categories/<int:category_id>")
+@api.delete("/admin/users/<int:user_id>")
 @require_auth("admin")
-def admin_update_category(category_id):
-    data = body(); allowed = {"name","parent_id","enabled","sort_order"}; changes = {key:value for key,value in data.items() if key in allowed}
-    if not changes: return jsonify(error="no editable fields supplied"), 400
-    db = get_db(); result = db.execute("UPDATE categories SET " + ", ".join(f"{key}=?" for key in changes) + " WHERE id=?", [*changes.values(),category_id])
-    if not result.rowcount: return jsonify(error="category not found"), 404
-    audit("update_category", str(category_id)); db.commit(); return "", 204
+def admin_delete_user(user_id):
+    db = get_db(); user = db.execute("SELECT username FROM users WHERE id=?", (user_id,)).fetchone()
+    if not user: return jsonify(error="user not found"), 404
+    if user_id == g.user["id"]: return jsonify(error="you cannot delete the signed-in administrator"), 409
+    db.execute("DELETE FROM carts WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM wallets WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM transactions WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM vendor_profiles WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE buyer_id=? )", (user_id,))
+    db.execute("DELETE FROM orders WHERE buyer_id=?", (user_id,))
+    db.execute("DELETE FROM listings WHERE vendor_id=?", (user_id,))
+    db.execute("DELETE FROM ticket_messages WHERE sender_id=?", (user_id,))
+    db.execute("DELETE FROM tickets WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM messages WHERE sender_id=?", (user_id,))
+    db.execute("DELETE FROM conversations WHERE user_a=? OR user_b=?", (user_id,user_id))
+    db.execute("DELETE FROM users WHERE id=?", (user_id,))
+    audit("delete_user", user["username"]); db.commit(); return "", 204
 
 
-@api.get("/admin/wallets/transactions")
+@api.delete("/admin/listings/<listing_id>")
 @require_auth("admin")
-def admin_transactions():
-    return jsonify(rows(get_db().execute("SELECT t.*,u.username FROM transactions t JOIN users u ON u.id=t.user_id ORDER BY t.created_at DESC LIMIT 500")))
+def admin_delete_listing(listing_id):
+    db = get_db(); listing = db.execute("SELECT id FROM listings WHERE id=?", (listing_id,)).fetchone()
+    if not listing: return jsonify(error="listing not found"), 404
+    db.execute("DELETE FROM listings WHERE id=?", (listing_id,)); audit("delete_listing", listing_id); db.commit(); return "", 204
 
 
-@api.patch("/admin/wallets/transactions/<tx_id>")
+@api.delete("/admin/categories/<int:category_id>")
 @require_auth("admin")
-def admin_update_transaction(tx_id):
-    status = body().get("status")
-    if status not in ("pending","approved","rejected","sent","confirmed"): return jsonify(error="invalid transaction status"), 400
-    db = get_db(); transaction = db.execute("SELECT * FROM transactions WHERE id=?", (tx_id,)).fetchone()
-    if not transaction: return jsonify(error="transaction not found"), 404
-    db.execute("UPDATE transactions SET status=? WHERE id=?", (status,tx_id)); audit("update_transaction",tx_id); db.commit(); return "", 204
+def admin_delete_category(category_id):
+    db = get_db(); category = db.execute("SELECT name FROM categories WHERE id=?", (category_id,)).fetchone()
+    if not category: return jsonify(error="category not found"), 404
+    if db.execute("SELECT COUNT(*) FROM listings WHERE category_id=?", (category_id,)).fetchone()[0]: return jsonify(error="category is in use by listings"), 409
+    db.execute("DELETE FROM categories WHERE id=?", (category_id,)); audit("delete_category", category["name"]); db.commit(); return "", 204
+
+
+@api.get("/admin/broadcasts")
+@require_auth("admin")
+def admin_broadcast_history():
+    db = get_db()
+    return jsonify(rows(db.execute("""SELECT b.id,b.subject,b.message,b.sent_at,u.username AS admin,
+      r.username AS recipient FROM broadcasts b JOIN users u ON u.id=b.admin_id
+      LEFT JOIN users r ON r.id=b.recipient_id ORDER BY b.sent_at DESC""")))
+
+
+@api.get("/admin/notices")
+@require_auth("admin")
+def admin_notices():
+    return jsonify(rows(get_db().execute("SELECT id,title,body,priority,active,schedule_mode,starts_at,ends_at,sort_order,version,created_at FROM notices ORDER BY sort_order,created_at DESC")))
+
+
+@api.post("/admin/notices")
+@require_auth("admin")
+def admin_create_notice():
+    data=body(); title=str(data.get("title","")).strip(); body_text=str(data.get("body","")).strip()
+    if not title or not body_text:return jsonify(error="title and body are required"),400
+    mode=str(data.get("schedule_mode","always"));
+    if mode not in ("always","scheduled","manual"):return jsonify(error="invalid schedule mode"),400
+    db=get_db(); notice_id="N"+uuid.uuid4().hex[:10].upper()
+    db.execute("INSERT INTO notices(id,title,body,priority,active,schedule_mode,starts_at,ends_at,sort_order,version) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      (notice_id,title,body_text,str(data.get("priority","normal")),int(bool(data.get("active",True))),mode,data.get("starts_at"),data.get("ends_at"),int(data.get("sort_order",0)),1))
+    audit("create_notice",notice_id);db.commit();return jsonify(id=notice_id),201
+
+
+@api.patch("/admin/notices/<notice_id>")
+@require_auth("admin")
+def admin_update_notice(notice_id):
+    data=body(); db=get_db(); notice=db.execute("SELECT version FROM notices WHERE id=?",(notice_id,)).fetchone()
+    if not notice:return jsonify(error="notice not found"),404
+    allowed={"title","body","priority","active","schedule_mode","starts_at","ends_at","sort_order"}; changes={k:v for k,v in data.items() if k in allowed}
+    if not changes:return jsonify(error="no editable fields supplied"),400
+    if "body" in changes or "title" in changes: changes["version"]=(notice["version"]+1)
+    db.execute("UPDATE notices SET "+", ".join(f"{k}=?" for k in changes)+" WHERE id=?",[*changes.values(),notice_id])
+    audit("update_notice",notice_id);db.commit();return "",204
+
+
+@api.delete("/admin/notices/<notice_id>")
+@require_auth("admin")
+def admin_delete_notice(notice_id):
+    db=get_db(); result=db.execute("DELETE FROM notices WHERE id=?",(notice_id,))
+    if not result.rowcount:return jsonify(error="notice not found"),404
+    audit("delete_notice",notice_id);db.commit();return "",204
+
+
+@api.get("/notifications")
+@require_auth()
+def notifications():
+    db=get_db(); return jsonify(rows(db.execute("SELECT id,title,body,read_at,created_at FROM notifications WHERE user_id=? ORDER BY created_at DESC",(g.user["id"],))))
+
+
+@api.patch("/notifications/<notification_id>/read")
+@require_auth()
+def mark_notification_read(notification_id):
+    db=get_db(); db.execute("UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?",(notification_id,g.user["id"]));db.commit();return "",204
+
+
+@api.patch("/admin/orders/<order_id>/payment")
+@require_auth("admin")
+def admin_confirm_payment(order_id):
+    data=body(); action=data.get("action")
+    if action not in ("confirmed","failed","expired"):return jsonify(error="invalid payment action"),400
+    db=get_db(); order=db.execute("SELECT buyer_id,status FROM orders WHERE id=?",(order_id,)).fetchone()
+    if not order:return jsonify(error="order not found"),404
+    status="in_escrow" if action=="confirmed" else "failed"
+    db.execute("UPDATE orders SET status=? WHERE id=?",(status,order_id))
+    title="Payment confirmed" if action=="confirmed" else "Payment failed"
+    reason=str(data.get("reason", ""))
+    body_text=f"Order {order_id} payment was confirmed." if action=="confirmed" else f"Order {order_id} payment failed or expired. {reason}".strip()
+    db.execute("INSERT INTO notifications(id,user_id,title,body) VALUES (?,?,?,?)",("NT-"+uuid.uuid4().hex[:12].upper(),order["buyer_id"],title,body_text))
+    audit("confirm_payment" if action=="confirmed" else "reject_payment",order_id);db.commit();return "",204
+
+
+@api.get("/site-settings")
+def site_settings_public():
+    db=get_db(); defaults={"site_name":"GREYMARKET","site_logo":"","site_tagline":"est. 2019","footer_text":"Mock interface — no real transactions."}
+    defaults.update({row["key"]:row["value"] for row in db.execute("SELECT key,value FROM site_settings")})
+    return jsonify(defaults)
+
+
+@api.get("/admin/settings")
+@require_auth("admin")
+def site_settings_admin():
+    db=get_db(); return jsonify({row["key"]:row["value"] for row in db.execute("SELECT key,value FROM site_settings")})
+
+
+@api.put("/admin/settings")
+@require_auth("admin")
+def site_settings_update():
+    data=body(); db=get_db()
+    for key in ("site_name","site_logo","site_tagline","footer_text"):
+        if key in data: db.execute("INSERT INTO site_settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(key,str(data[key])))
+    audit("update_site_settings","site branding"); db.commit(); return "",204
+
+
+@api.get("/account/summary")
+@require_auth()
+def account_summary():
+    db=get_db(); user_id=g.user["id"]
+    balances=rows(db.execute("SELECT coin,available FROM wallets WHERE user_id=? ORDER BY coin",(user_id,)))
+    order_count=db.execute("SELECT COUNT(*) FROM orders WHERE buyer_id=?",(user_id,)).fetchone()[0]
+    open_orders=db.execute("SELECT COUNT(*) FROM orders WHERE buyer_id=? AND status NOT IN ('finalized','cancelled','failed')",(user_id,)).fetchone()[0]
+    ticket_count=db.execute("SELECT COUNT(*) FROM tickets WHERE user_id=?",(user_id,)).fetchone()[0]
+    unread=db.execute("""SELECT COUNT(*) FROM messages m JOIN conversations c ON c.id=m.conversation_id
+      WHERE (c.user_a=? OR c.user_b=?) AND m.sender_id!=? AND m.read_at IS NULL""",(user_id,user_id,user_id)).fetchone()[0]
+    recent_orders=rows(db.execute("SELECT id,status,total_usd,created_at FROM orders WHERE buyer_id=? ORDER BY created_at DESC LIMIT 5",(user_id,)))
+    recent_tickets=rows(db.execute("SELECT id,subject,status,updated_at FROM tickets WHERE user_id=? ORDER BY updated_at DESC LIMIT 5",(user_id,)))
+    return jsonify(balances=balances,order_count=order_count,open_orders=open_orders,ticket_count=ticket_count,
+      unread_messages=unread,recent_orders=recent_orders,recent_tickets=recent_tickets)

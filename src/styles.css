@@ -159,4 +159,16 @@
   .tbl tbody tr:hover { background: var(--color-accent); }
   .tag { display: inline-block; border: 1px solid currentColor; padding: 0 4px; font-size: 10px; line-height: 15px; border-radius: 2px; white-space: nowrap; }
   .lbl { display: block; font-size: 11px; color: var(--color-muted-foreground); margin-bottom: 2px; }
+  .markdown-content { line-height: 1.65; }
+  .markdown-content h1,.markdown-content h2,.markdown-content h3 { margin: 10px 0 6px; }
+  .markdown-content p { margin: 6px 0; }
+  .markdown-content ul,.markdown-content ol { margin: 6px 0 6px 24px; }
+  .markdown-content ul { list-style: disc; }
+  .markdown-content ol { list-style: decimal; }
+  .markdown-content blockquote { border-left: 3px solid var(--color-primary); padding-left: 8px; color: var(--color-muted-foreground); }
+  .markdown-content pre,.markdown-content code { border: 1px solid var(--color-border); background: var(--color-field); font-family: ui-monospace, Consolas, monospace; }
+  .markdown-content pre { overflow-x: auto; padding: 8px; }
+  .markdown-content code { padding: 1px 3px; }
+  .markdown-content table { width: 100%; border-collapse: collapse; }
+  .markdown-content th,.markdown-content td { border: 1px solid var(--color-border); padding: 4px 6px; }
 }

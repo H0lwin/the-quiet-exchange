@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CanaryRouteImport } from './routes/canary'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
@@ -19,16 +20,25 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as MirrorsRouteImport } from './routes/mirrors'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PgpRouteImport } from './routes/pgp'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as RulesRouteImport } from './routes/rules'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as WalletRouteImport } from './routes/wallet'
+import { Route as AdminCategoriesRouteImport } from './routes/admin/categories'
+import { Route as AdminIncomeRouteImport } from './routes/admin/income'
+import { Route as AdminNoticesRouteImport } from './routes/admin/notices'
+import { Route as AdminPaymentsRouteImport } from './routes/admin/payments'
+import { Route as AdminProductsRouteImport } from './routes/admin/products'
 import { Route as ListingIdRouteImport } from './routes/listing.$id'
 import { Route as OrdersIndexRouteImport } from './routes/orders/index'
 import { Route as OrdersIdRouteImport } from './routes/orders/$id'
 import { Route as SupportIndexRouteImport } from './routes/support/index'
 import { Route as VendorNameRouteImport } from './routes/vendor.$name'
+import { Route as AdminProductsEditorRouteImport } from './routes/admin/products.editor'
+import { Route as AdminProductsNewRouteImport } from './routes/admin/products.new'
+import { Route as AdminProductsIdEditRouteImport } from './routes/admin/products.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -38,6 +48,11 @@ const IndexRoute = IndexRouteImport.update({
 const AccountRoute = AccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CanaryRoute = CanaryRouteImport.update({
@@ -80,6 +95,11 @@ const MirrorsRoute = MirrorsRouteImport.update({
   path: '/mirrors',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PgpRoute = PgpRouteImport.update({
   id: '/pgp',
   path: '/pgp',
@@ -104,6 +124,31 @@ const WalletRoute = WalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminIncomeRoute = AdminIncomeRouteImport.update({
+  id: '/income',
+  path: '/income',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminNoticesRoute = AdminNoticesRouteImport.update({
+  id: '/notices',
+  path: '/notices',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminProductsRoute = AdminProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AdminRoute,
 } as any)
 const ListingIdRoute = ListingIdRouteImport.update({
   id: '/listing/$id',
@@ -130,10 +175,26 @@ const VendorNameRoute = VendorNameRouteImport.update({
   path: '/vendor/$name',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminProductsEditorRoute = AdminProductsEditorRouteImport.update({
+  id: '/editor',
+  path: '/editor',
+  getParentRoute: () => AdminProductsRoute,
+} as any)
+const AdminProductsNewRoute = AdminProductsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AdminProductsRoute,
+} as any)
+const AdminProductsIdEditRoute = AdminProductsIdEditRouteImport.update({
+  id: '/$id/edit',
+  path: '/$id/edit',
+  getParentRoute: () => AdminProductsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/admin': typeof AdminRouteWithChildren
   '/canary': typeof CanaryRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
@@ -142,20 +203,30 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/mirrors': typeof MirrorsRoute
+  '/notifications': typeof NotificationsRoute
   '/pgp': typeof PgpRoute
   '/register': typeof RegisterRoute
   '/rules': typeof RulesRoute
   '/search': typeof SearchRoute
   '/wallet': typeof WalletRoute
+  '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/income': typeof AdminIncomeRoute
+  '/admin/notices': typeof AdminNoticesRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/products': typeof AdminProductsRouteWithChildren
   '/listing/$id': typeof ListingIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/vendor/$name': typeof VendorNameRoute
   '/orders/': typeof OrdersIndexRoute
   '/support/': typeof SupportIndexRoute
+  '/admin/products/editor': typeof AdminProductsEditorRoute
+  '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/admin': typeof AdminRouteWithChildren
   '/canary': typeof CanaryRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
@@ -164,21 +235,31 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/mirrors': typeof MirrorsRoute
+  '/notifications': typeof NotificationsRoute
   '/pgp': typeof PgpRoute
   '/register': typeof RegisterRoute
   '/rules': typeof RulesRoute
   '/search': typeof SearchRoute
   '/wallet': typeof WalletRoute
+  '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/income': typeof AdminIncomeRoute
+  '/admin/notices': typeof AdminNoticesRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/products': typeof AdminProductsRouteWithChildren
   '/listing/$id': typeof ListingIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/vendor/$name': typeof VendorNameRoute
   '/orders': typeof OrdersIndexRoute
   '/support': typeof SupportIndexRoute
+  '/admin/products/editor': typeof AdminProductsEditorRoute
+  '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/admin': typeof AdminRouteWithChildren
   '/canary': typeof CanaryRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
@@ -187,22 +268,32 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/mirrors': typeof MirrorsRoute
+  '/notifications': typeof NotificationsRoute
   '/pgp': typeof PgpRoute
   '/register': typeof RegisterRoute
   '/rules': typeof RulesRoute
   '/search': typeof SearchRoute
   '/wallet': typeof WalletRoute
+  '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/income': typeof AdminIncomeRoute
+  '/admin/notices': typeof AdminNoticesRoute
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/products': typeof AdminProductsRouteWithChildren
   '/listing/$id': typeof ListingIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/vendor/$name': typeof VendorNameRoute
   '/orders/': typeof OrdersIndexRoute
   '/support/': typeof SupportIndexRoute
+  '/admin/products/editor': typeof AdminProductsEditorRoute
+  '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/account'
+    | '/admin'
     | '/canary'
     | '/cart'
     | '/checkout'
@@ -211,20 +302,30 @@ export interface FileRouteTypes {
     | '/login'
     | '/messages'
     | '/mirrors'
+    | '/notifications'
     | '/pgp'
     | '/register'
     | '/rules'
     | '/search'
     | '/wallet'
+    | '/admin/categories'
+    | '/admin/income'
+    | '/admin/notices'
+    | '/admin/payments'
+    | '/admin/products'
     | '/listing/$id'
     | '/orders/$id'
     | '/vendor/$name'
     | '/orders/'
     | '/support/'
+    | '/admin/products/editor'
+    | '/admin/products/new'
+    | '/admin/products/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/account'
+    | '/admin'
     | '/canary'
     | '/cart'
     | '/checkout'
@@ -233,20 +334,30 @@ export interface FileRouteTypes {
     | '/login'
     | '/messages'
     | '/mirrors'
+    | '/notifications'
     | '/pgp'
     | '/register'
     | '/rules'
     | '/search'
     | '/wallet'
+    | '/admin/categories'
+    | '/admin/income'
+    | '/admin/notices'
+    | '/admin/payments'
+    | '/admin/products'
     | '/listing/$id'
     | '/orders/$id'
     | '/vendor/$name'
     | '/orders'
     | '/support'
+    | '/admin/products/editor'
+    | '/admin/products/new'
+    | '/admin/products/$id/edit'
   id:
     | '__root__'
     | '/'
     | '/account'
+    | '/admin'
     | '/canary'
     | '/cart'
     | '/checkout'
@@ -255,21 +366,31 @@ export interface FileRouteTypes {
     | '/login'
     | '/messages'
     | '/mirrors'
+    | '/notifications'
     | '/pgp'
     | '/register'
     | '/rules'
     | '/search'
     | '/wallet'
+    | '/admin/categories'
+    | '/admin/income'
+    | '/admin/notices'
+    | '/admin/payments'
+    | '/admin/products'
     | '/listing/$id'
     | '/orders/$id'
     | '/vendor/$name'
     | '/orders/'
     | '/support/'
+    | '/admin/products/editor'
+    | '/admin/products/new'
+    | '/admin/products/$id/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
+  AdminRoute: typeof AdminRouteWithChildren
   CanaryRoute: typeof CanaryRoute
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRoute
@@ -278,6 +399,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MessagesRoute: typeof MessagesRoute
   MirrorsRoute: typeof MirrorsRoute
+  NotificationsRoute: typeof NotificationsRoute
   PgpRoute: typeof PgpRoute
   RegisterRoute: typeof RegisterRoute
   RulesRoute: typeof RulesRoute
@@ -304,6 +426,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/canary': {
@@ -362,6 +491,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MirrorsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pgp': {
       id: '/pgp'
       path: '/pgp'
@@ -396,6 +532,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/wallet'
       preLoaderRoute: typeof WalletRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/categories': {
+      id: '/admin/categories'
+      path: '/categories'
+      fullPath: '/admin/categories'
+      preLoaderRoute: typeof AdminCategoriesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/income': {
+      id: '/admin/income'
+      path: '/income'
+      fullPath: '/admin/income'
+      preLoaderRoute: typeof AdminIncomeRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/notices': {
+      id: '/admin/notices'
+      path: '/notices'
+      fullPath: '/admin/notices'
+      preLoaderRoute: typeof AdminNoticesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/payments': {
+      id: '/admin/payments'
+      path: '/payments'
+      fullPath: '/admin/payments'
+      preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/products': {
+      id: '/admin/products'
+      path: '/products'
+      fullPath: '/admin/products'
+      preLoaderRoute: typeof AdminProductsRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/listing/$id': {
       id: '/listing/$id'
@@ -432,12 +603,68 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VendorNameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/products/editor': {
+      id: '/admin/products/editor'
+      path: '/editor'
+      fullPath: '/admin/products/editor'
+      preLoaderRoute: typeof AdminProductsEditorRouteImport
+      parentRoute: typeof AdminProductsRoute
+    }
+    '/admin/products/new': {
+      id: '/admin/products/new'
+      path: '/new'
+      fullPath: '/admin/products/new'
+      preLoaderRoute: typeof AdminProductsNewRouteImport
+      parentRoute: typeof AdminProductsRoute
+    }
+    '/admin/products/$id/edit': {
+      id: '/admin/products/$id/edit'
+      path: '/$id/edit'
+      fullPath: '/admin/products/$id/edit'
+      preLoaderRoute: typeof AdminProductsIdEditRouteImport
+      parentRoute: typeof AdminProductsRoute
+    }
   }
 }
+
+interface AdminProductsRouteChildren {
+  AdminProductsEditorRoute: typeof AdminProductsEditorRoute
+  AdminProductsNewRoute: typeof AdminProductsNewRoute
+  AdminProductsIdEditRoute: typeof AdminProductsIdEditRoute
+}
+
+const AdminProductsRouteChildren: AdminProductsRouteChildren = {
+  AdminProductsEditorRoute: AdminProductsEditorRoute,
+  AdminProductsNewRoute: AdminProductsNewRoute,
+  AdminProductsIdEditRoute: AdminProductsIdEditRoute,
+}
+
+const AdminProductsRouteWithChildren = AdminProductsRoute._addFileChildren(
+  AdminProductsRouteChildren,
+)
+
+interface AdminRouteChildren {
+  AdminCategoriesRoute: typeof AdminCategoriesRoute
+  AdminIncomeRoute: typeof AdminIncomeRoute
+  AdminNoticesRoute: typeof AdminNoticesRoute
+  AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminProductsRoute: typeof AdminProductsRouteWithChildren
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminCategoriesRoute: AdminCategoriesRoute,
+  AdminIncomeRoute: AdminIncomeRoute,
+  AdminNoticesRoute: AdminNoticesRoute,
+  AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminProductsRoute: AdminProductsRouteWithChildren,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
+  AdminRoute: AdminRouteWithChildren,
   CanaryRoute: CanaryRoute,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRoute,
@@ -446,6 +673,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MessagesRoute: MessagesRoute,
   MirrorsRoute: MirrorsRoute,
+  NotificationsRoute: NotificationsRoute,
   PgpRoute: PgpRoute,
   RegisterRoute: RegisterRoute,
   RulesRoute: RulesRoute,

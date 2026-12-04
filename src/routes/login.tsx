@@ -15,7 +15,11 @@ function Login() {
   const [username, setUsername] = useState(""); const [password, setPassword] = useState(""); const [error, setError] = useState(""); const [pending, setPending] = useState(false);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setError(""); setPending(true);
-    try { login(await loginRequest(username, password)); navigate({ to: "/" }); }
+    try {
+      const session = await loginRequest(username, password);
+      login(session);
+      navigate({ to: session.user.role === "admin" ? "/admin" : session.user.role === "vendor" ? "/dashboard" : "/account" });
+    }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to login"); }
     finally { setPending(false); }
   };

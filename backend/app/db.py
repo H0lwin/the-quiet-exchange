@@ -46,6 +46,15 @@ def init_db():
       id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, text TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+    CREATE TABLE IF NOT EXISTS site_settings (
+      key TEXT PRIMARY KEY, value TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS payment_addresses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, coin TEXT NOT NULL CHECK(coin IN ('BTC','XMR','USDT','TRX')),
+      network TEXT NOT NULL, address TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(coin,network,address)
+    );
     CREATE TABLE IF NOT EXISTS audit_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER, action TEXT NOT NULL, target TEXT NOT NULL, ip_hash TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(admin_id) REFERENCES users(id)
@@ -54,28 +63,43 @@ def init_db():
       id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', category_id INTEGER,
       vendor_id INTEGER NOT NULL, price_usd REAL NOT NULL CHECK(price_usd >= 0), stock INTEGER NOT NULL DEFAULT 0 CHECK(stock >= 0),
       status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      ships_from TEXT NOT NULL DEFAULT 'Worldwide', ships_to TEXT NOT NULL DEFAULT 'Worldwide', escrow INTEGER NOT NULL DEFAULT 1,
+      finalize_early INTEGER NOT NULL DEFAULT 0, refund_policy TEXT NOT NULL DEFAULT '', digital_delivery TEXT NOT NULL DEFAULT 'Digital delivery after payment confirmation.',
       FOREIGN KEY(category_id) REFERENCES categories(id), FOREIGN KEY(vendor_id) REFERENCES users(id)
     );
-    CREATE TABLE IF NOT EXISTS carts (
-      user_id INTEGER NOT NULL, listing_id TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity > 0),
-      PRIMARY KEY(user_id, listing_id), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CREATE TABLE IF NOT EXISTS listing_images (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id TEXT NOT NULL, url TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0, is_primary INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY(listing_id) REFERENCES listings(id) ON DELETE CASCADE
     );
-    CREATE TABLE IF NOT EXISTS orders (
-      id TEXT PRIMARY KEY, buyer_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'awaiting_payment',
-      total_usd REAL NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(buyer_id) REFERENCES users(id)
+    CREATE TABLE IF NOT EXISTS broadcasts (
+      id TEXT PRIMARY KEY, admin_id INTEGER NOT NULL, recipient_id INTEGER,
+      subject TEXT NOT NULL, message TEXT NOT NULL, audience TEXT NOT NULL DEFAULT 'all', delivered_count INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'sent', sent_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(admin_id) REFERENCES users(id), FOREIGN KEY(recipient_id) REFERENCES users(id)
     );
-    CREATE TABLE IF NOT EXISTS order_items (
-      order_id TEXT NOT NULL, listing_id TEXT NOT NULL, title TEXT NOT NULL, quantity INTEGER NOT NULL, unit_price REAL NOT NULL,
-      FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
+    CREATE TABLE IF NOT EXISTS notices (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, priority TEXT NOT NULL DEFAULT 'normal',
+      active INTEGER NOT NULL DEFAULT 1, schedule_mode TEXT NOT NULL DEFAULT 'always', starts_at TEXT,
+      ends_at TEXT, sort_order INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS notice_seen (
+      user_id INTEGER NOT NULL, notice_id TEXT NOT NULL, version INTEGER NOT NULL,
+      PRIMARY KEY(user_id,notice_id,version), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+      read_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
     CREATE TABLE IF NOT EXISTS wallets (
-      user_id INTEGER NOT NULL, coin TEXT NOT NULL CHECK(coin IN ('BTC','XMR')), available REAL NOT NULL DEFAULT 0,
+      user_id INTEGER NOT NULL, coin TEXT NOT NULL CHECK(coin IN ('BTC','XMR','USDT','TRX')), available REAL NOT NULL DEFAULT 0,
       deposit_address TEXT NOT NULL, PRIMARY KEY(user_id,coin), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
     CREATE TABLE IF NOT EXISTS transactions (
       id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, type TEXT NOT NULL CHECK(type IN ('deposit','withdrawal','escrow_hold','escrow_release','fee')),
-      coin TEXT NOT NULL CHECK(coin IN ('BTC','XMR')), amount REAL NOT NULL, status TEXT NOT NULL, confirmations INTEGER NOT NULL DEFAULT 0,
+      coin TEXT NOT NULL CHECK(coin IN ('BTC','XMR','USDT','TRX')), amount REAL NOT NULL, status TEXT NOT NULL, confirmations INTEGER NOT NULL DEFAULT 0,
       destination TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
     CREATE TABLE IF NOT EXISTS conversations (
@@ -96,7 +120,46 @@ def init_db():
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(ticket_id) REFERENCES tickets(id) ON DELETE CASCADE,
       FOREIGN KEY(sender_id) REFERENCES users(id)
     );
+    CREATE TABLE IF NOT EXISTS carts (
+      user_id INTEGER NOT NULL, listing_id TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity > 0),
+      PRIMARY KEY(user_id, listing_id), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY(listing_id) REFERENCES listings(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS orders (
+      id TEXT PRIMARY KEY, buyer_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'awaiting_payment_confirmation',
+      total_usd REAL NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(buyer_id) REFERENCES users(id)
+    );
+    CREATE TABLE IF NOT EXISTS order_items (
+      order_id TEXT NOT NULL, listing_id TEXT NOT NULL, title TEXT NOT NULL, quantity INTEGER NOT NULL, unit_price REAL NOT NULL,
+      FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
+    );
     """)
+    # Expand legacy wallet and transaction CHECK constraints without losing existing rows.
+    for table, create_sql in (
+        ("wallets", """CREATE TABLE wallets_new (
+          user_id INTEGER NOT NULL, coin TEXT NOT NULL CHECK(coin IN ('BTC','XMR','USDT','TRX')), available REAL NOT NULL DEFAULT 0,
+          deposit_address TEXT NOT NULL, PRIMARY KEY(user_id,coin), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+        )"""),
+        ("transactions", """CREATE TABLE transactions_new (
+          id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, type TEXT NOT NULL CHECK(type IN ('deposit','withdrawal','escrow_hold','escrow_release','fee')),
+          coin TEXT NOT NULL CHECK(coin IN ('BTC','XMR','USDT','TRX')), amount REAL NOT NULL, status TEXT NOT NULL, confirmations INTEGER NOT NULL DEFAULT 0,
+          destination TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+        )""")
+    ):
+        coin_columns = [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
+        table_sql = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
+        needs_migration = coin_columns and table_sql and "USDT" not in (table_sql[0] or "")
+        if needs_migration:
+            allowed = db.execute(f"SELECT DISTINCT coin FROM {table}").fetchall()
+            unsupported = [row[0] for row in allowed if row[0] not in ("BTC","XMR","USDT","TRX")]
+            if unsupported:
+                raise RuntimeError(f"unsupported coin values in {table}: {unsupported}")
+            db.execute("PRAGMA foreign_keys = OFF")
+            db.execute(create_sql)
+            db.execute(f"INSERT OR IGNORE INTO {table}_new SELECT * FROM {table}")
+            db.execute(f"DROP TABLE {table}")
+            db.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
+            db.execute("PRAGMA foreign_keys = ON")
     # Idempotent development fixtures. They use the exact neutral categories used by the frontend.
     accounts = (("admin", "admin"), ("vendor_demo", "vendor"), ("buyer_demo", "buyer"), ("NorthByte", "vendor"), ("quietmerchant", "vendor"), ("d3ltaR", "vendor"), ("oakandash", "vendor"), ("papertrail", "vendor"), ("m0nolith", "vendor"), ("fernlake", "vendor"), ("coldstorage", "vendor"), ("sable_and_co", "vendor"), ("greywolf_supply", "vendor"))
     for username, role in accounts:
@@ -128,4 +191,15 @@ def init_db():
     db.execute("INSERT OR IGNORE INTO messages(id,conversation_id,sender_id,body) VALUES (1,'C-DEMO-001',?,?)", (admin_id, "Welcome. Read the rules and never share personal information."))
     db.execute("INSERT OR IGNORE INTO tickets(id,user_id,subject,status) VALUES ('T-21007',?,?,'Open')", (buyer_id, "Cannot enable 2FA"))
     db.execute("INSERT OR IGNORE INTO ticket_messages(id,ticket_id,sender_id,body) VALUES (1,'T-21007',?,?)", (buyer_id, "This is a seeded development support ticket."))
+    listing_columns = {row[1] for row in db.execute("PRAGMA table_info(listings)")}
+    for name, definition in (
+        ("ships_from", "TEXT NOT NULL DEFAULT 'Worldwide'"),
+        ("ships_to", "TEXT NOT NULL DEFAULT 'Worldwide'"),
+        ("escrow", "INTEGER NOT NULL DEFAULT 1"),
+        ("finalize_early", "INTEGER NOT NULL DEFAULT 0"),
+        ("refund_policy", "TEXT NOT NULL DEFAULT ''"),
+        ("digital_delivery", "TEXT NOT NULL DEFAULT 'Digital delivery after payment confirmation.'"),
+    ):
+        if name not in listing_columns:
+            db.execute(f"ALTER TABLE listings ADD COLUMN {name} {definition}")
     db.commit()
