@@ -9,8 +9,8 @@ export function LevelBadge({ level }: { level: number }) {
 export function VendorLink({ name }: { name: string }) {
   const v = getVendor(name);
   return (
-    <span className="whitespace-nowrap">
-      <Link to="/vendor/$name" params={{ name }}>{name}</Link>{" "}
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle">
+      <Link to="/vendor/$name" params={{ name }}>{name}</Link>
       {v && <><LevelBadge level={v.level} /> <span className="text-success text-[11px]">{v.rating}%</span></>}
     </span>
   );
@@ -32,9 +32,9 @@ export function Thumb({ id, size = 60 }: { id: string; size?: number }) {
 }
 export function Panel({ title, children, className = "", right }: { title?: ReactNode; children: ReactNode; className?: string; right?: ReactNode }) {
   return (
-    <div className={`panel ${className}`}>
-      {title && <div className="panel-h flex items-center justify-between gap-2"><span>{title}</span>{right}</div>}
-      <div className="p-2">{children}</div>
+    <div className={`panel min-w-0 ${className}`}>
+      {title && <div className="panel-h"><span>{title}</span>{right}</div>}
+      <div className="min-w-0 p-2">{children}</div>
     </div>
   );
 }
@@ -43,17 +43,16 @@ export function StatusText({ s }: { s: OrderStatus | string }) {
   return <span className={`tag ${cls}`}>{s}</span>;
 }
 export function RequireLogin({ children, vendor = false, admin = false }: { children: ReactNode; vendor?: boolean; admin?: boolean }) {
-  const { auth, setRole } = useStore();
+  const { auth } = useStore();
   if (!auth) return (
     <Panel title="Login required" className="mx-auto max-w-md">
       <p className="mb-2">You must be logged in to view this page.</p>
       <Link to="/login" className="btn btn-primary">Login</Link> <Link to="/register" className="btn">Register</Link>
     </Panel>
   );
-  if (vendor && auth.role !== "vendor") return (
+  if (vendor && auth.role !== "vendor" && auth.role !== "admin") return (
     <Panel title="Vendor access only" className="mx-auto max-w-md">
-      <p className="mb-2 text-muted-foreground">This area is available to vendor accounts. (Mock: switch this session to vendor mode.)</p>
-      <button className="btn btn-primary" onClick={() => setRole("vendor")}>Switch to vendor mode</button>
+      <p className="text-muted-foreground">This area is available to vendor accounts. Sign in with a vendor account to continue.</p>
     </Panel>
   );
   if (admin && auth.role !== "admin") return (

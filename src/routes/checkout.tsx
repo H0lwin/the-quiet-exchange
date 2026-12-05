@@ -45,6 +45,20 @@ function Checkout() {
     }
   }, [step]);
 
+  useEffect(() => {
+    if (step !== 1 || status !== "pending" || !orderId || !auth) return;
+    let active = true;
+    const check = () => api<{ status: string }>(`/orders/${orderId}`, {}, auth.token).then((order) => {
+      if (!active) return;
+      if (["in_escrow", "shipped", "finalized"].includes(order.status)) {
+        setStatus("confirmed");
+      }
+    }).catch(() => undefined);
+    check();
+    const timer = window.setInterval(check, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [step, status, orderId, auth]);
+
   if (cart.length === 0 && step === 0) return <Panel title="Checkout" className="mx-auto max-w-lg">Nothing to check out. <Link to="/search">Browse listings</Link></Panel>;
   return (
     <div className="space-y-3">
@@ -52,8 +66,8 @@ function Checkout() {
       <Panel title="Escrow status"><Steps steps={["Awaiting Payment", "Paid (in escrow)", "Shipped", "Finalized"]} current={step} /></Panel>
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_360px]">
         <Panel title="Order summary">
-          <table className="tbl"><thead><tr><th>Vendor</th><th>Items</th><th>Subtotal</th><th>Shipping</th></tr></thead>
-            <tbody>{Object.entries(groups).map(([v, g]) => <tr key={v}><td>{v}</td><td>{g.items.map((i) => `${i.qty}x ${i.title}`).join(", ")}</td><td className="mono">${g.sub.toFixed(2)}</td><td className="mono">${g.ship.toFixed(2)}</td></tr>)}</tbody></table>
+          <div className="tbl-scroll"><table className="tbl"><thead><tr><th>Vendor</th><th>Items</th><th>Subtotal</th><th>Shipping</th></tr></thead>
+            <tbody>{Object.entries(groups).map(([v, g]) => <tr key={v}><td>{v}</td><td className="min-w-[180px] break-words">{g.items.map((i) => `${i.qty}x ${i.title}`).join(", ")}</td><td className="mono">${g.sub.toFixed(2)}</td><td className="mono">${g.ship.toFixed(2)}</td></tr>)}</tbody></table></div>
           <div className="mt-2 flex justify-end gap-2 text-[13px]">Total: <Price usd={total} /></div>
         </Panel>
         <Panel title="Payment">
@@ -83,7 +97,7 @@ function Checkout() {
             }
           }}>I have sent the payment</button>}
           {step === 1 && status === "pending" && <div className="mt-2 text-center text-sm text-muted-foreground">Waiting for payment confirmation...</div>}
-          {step === 1 && status === "confirmed" && <button className="btn mt-2 w-full" onClick={() => navigate({ to: "/orders" })}>View my orders</button>}
+          {status === "confirmed" && <button className="btn mt-2 w-full" onClick={() => navigate({ to: "/orders" })}>View my orders</button>}
           {step >= 1 && status === "error" && <div className="mt-2 text-center text-sm text-red-500">Error checking payment status. Please try again later.</div>}
         </Panel>
       </div>

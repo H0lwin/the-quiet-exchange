@@ -26,11 +26,18 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as RulesRouteImport } from './routes/rules'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as WalletRouteImport } from './routes/wallet'
+import { Route as AdminBrandingRouteImport } from './routes/admin/branding'
+import { Route as AdminBroadcastRouteImport } from './routes/admin/broadcast'
 import { Route as AdminCategoriesRouteImport } from './routes/admin/categories'
+import { Route as AdminContentRouteImport } from './routes/admin/content'
 import { Route as AdminIncomeRouteImport } from './routes/admin/income'
 import { Route as AdminNoticesRouteImport } from './routes/admin/notices'
+import { Route as AdminOrdersRouteImport } from './routes/admin/orders'
 import { Route as AdminPaymentsRouteImport } from './routes/admin/payments'
 import { Route as AdminProductsRouteImport } from './routes/admin/products'
+import { Route as AdminSupportRouteImport } from './routes/admin/support'
+import { Route as AdminTransactionsRouteImport } from './routes/admin/transactions'
+import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as ListingIdRouteImport } from './routes/listing.$id'
 import { Route as OrdersIndexRouteImport } from './routes/orders/index'
 import { Route as OrdersIdRouteImport } from './routes/orders/$id'
@@ -125,9 +132,24 @@ const WalletRoute = WalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminBrandingRoute = AdminBrandingRouteImport.update({
+  id: '/branding',
+  path: '/branding',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminBroadcastRoute = AdminBroadcastRouteImport.update({
+  id: '/broadcast',
+  path: '/broadcast',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
   id: '/categories',
   path: '/categories',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminContentRoute = AdminContentRouteImport.update({
+  id: '/content',
+  path: '/content',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminIncomeRoute = AdminIncomeRouteImport.update({
@@ -140,6 +162,11 @@ const AdminNoticesRoute = AdminNoticesRouteImport.update({
   path: '/notices',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOrdersRoute = AdminOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
@@ -148,6 +175,21 @@ const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
 const AdminProductsRoute = AdminProductsRouteImport.update({
   id: '/products',
   path: '/products',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSupportRoute = AdminSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTransactionsRoute = AdminTransactionsRouteImport.update({
+  id: '/transactions',
+  path: '/transactions',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => AdminRoute,
 } as any)
 const ListingIdRoute = ListingIdRouteImport.update({
@@ -209,11 +251,18 @@ export interface FileRoutesByFullPath {
   '/rules': typeof RulesRoute
   '/search': typeof SearchRoute
   '/wallet': typeof WalletRoute
+  '/admin/branding': typeof AdminBrandingRoute
+  '/admin/broadcast': typeof AdminBroadcastRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/content': typeof AdminContentRoute
   '/admin/income': typeof AdminIncomeRoute
   '/admin/notices': typeof AdminNoticesRoute
+  '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/products': typeof AdminProductsRouteWithChildren
+  '/admin/support': typeof AdminSupportRoute
+  '/admin/transactions': typeof AdminTransactionsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/listing/$id': typeof ListingIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/vendor/$name': typeof VendorNameRoute
@@ -241,11 +290,18 @@ export interface FileRoutesByTo {
   '/rules': typeof RulesRoute
   '/search': typeof SearchRoute
   '/wallet': typeof WalletRoute
+  '/admin/branding': typeof AdminBrandingRoute
+  '/admin/broadcast': typeof AdminBroadcastRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/content': typeof AdminContentRoute
   '/admin/income': typeof AdminIncomeRoute
   '/admin/notices': typeof AdminNoticesRoute
+  '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/products': typeof AdminProductsRouteWithChildren
+  '/admin/support': typeof AdminSupportRoute
+  '/admin/transactions': typeof AdminTransactionsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/listing/$id': typeof ListingIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/vendor/$name': typeof VendorNameRoute
@@ -274,11 +330,18 @@ export interface FileRoutesById {
   '/rules': typeof RulesRoute
   '/search': typeof SearchRoute
   '/wallet': typeof WalletRoute
+  '/admin/branding': typeof AdminBrandingRoute
+  '/admin/broadcast': typeof AdminBroadcastRoute
   '/admin/categories': typeof AdminCategoriesRoute
+  '/admin/content': typeof AdminContentRoute
   '/admin/income': typeof AdminIncomeRoute
   '/admin/notices': typeof AdminNoticesRoute
+  '/admin/orders': typeof AdminOrdersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/products': typeof AdminProductsRouteWithChildren
+  '/admin/support': typeof AdminSupportRoute
+  '/admin/transactions': typeof AdminTransactionsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/listing/$id': typeof ListingIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/vendor/$name': typeof VendorNameRoute
@@ -308,11 +371,18 @@ export interface FileRouteTypes {
     | '/rules'
     | '/search'
     | '/wallet'
+    | '/admin/branding'
+    | '/admin/broadcast'
     | '/admin/categories'
+    | '/admin/content'
     | '/admin/income'
     | '/admin/notices'
+    | '/admin/orders'
     | '/admin/payments'
     | '/admin/products'
+    | '/admin/support'
+    | '/admin/transactions'
+    | '/admin/users'
     | '/listing/$id'
     | '/orders/$id'
     | '/vendor/$name'
@@ -340,11 +410,18 @@ export interface FileRouteTypes {
     | '/rules'
     | '/search'
     | '/wallet'
+    | '/admin/branding'
+    | '/admin/broadcast'
     | '/admin/categories'
+    | '/admin/content'
     | '/admin/income'
     | '/admin/notices'
+    | '/admin/orders'
     | '/admin/payments'
     | '/admin/products'
+    | '/admin/support'
+    | '/admin/transactions'
+    | '/admin/users'
     | '/listing/$id'
     | '/orders/$id'
     | '/vendor/$name'
@@ -372,11 +449,18 @@ export interface FileRouteTypes {
     | '/rules'
     | '/search'
     | '/wallet'
+    | '/admin/branding'
+    | '/admin/broadcast'
     | '/admin/categories'
+    | '/admin/content'
     | '/admin/income'
     | '/admin/notices'
+    | '/admin/orders'
     | '/admin/payments'
     | '/admin/products'
+    | '/admin/support'
+    | '/admin/transactions'
+    | '/admin/users'
     | '/listing/$id'
     | '/orders/$id'
     | '/vendor/$name'
@@ -533,11 +617,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WalletRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/branding': {
+      id: '/admin/branding'
+      path: '/branding'
+      fullPath: '/admin/branding'
+      preLoaderRoute: typeof AdminBrandingRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/broadcast': {
+      id: '/admin/broadcast'
+      path: '/broadcast'
+      fullPath: '/admin/broadcast'
+      preLoaderRoute: typeof AdminBroadcastRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/categories': {
       id: '/admin/categories'
       path: '/categories'
       fullPath: '/admin/categories'
       preLoaderRoute: typeof AdminCategoriesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/content': {
+      id: '/admin/content'
+      path: '/content'
+      fullPath: '/admin/content'
+      preLoaderRoute: typeof AdminContentRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/income': {
@@ -554,6 +659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNoticesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/orders': {
+      id: '/admin/orders'
+      path: '/orders'
+      fullPath: '/admin/orders'
+      preLoaderRoute: typeof AdminOrdersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/payments': {
       id: '/admin/payments'
       path: '/payments'
@@ -566,6 +678,27 @@ declare module '@tanstack/react-router' {
       path: '/products'
       fullPath: '/admin/products'
       preLoaderRoute: typeof AdminProductsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/support': {
+      id: '/admin/support'
+      path: '/support'
+      fullPath: '/admin/support'
+      preLoaderRoute: typeof AdminSupportRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/transactions': {
+      id: '/admin/transactions'
+      path: '/transactions'
+      fullPath: '/admin/transactions'
+      preLoaderRoute: typeof AdminTransactionsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof AdminRoute
     }
     '/listing/$id': {
@@ -644,19 +777,33 @@ const AdminProductsRouteWithChildren = AdminProductsRoute._addFileChildren(
 )
 
 interface AdminRouteChildren {
+  AdminBrandingRoute: typeof AdminBrandingRoute
+  AdminBroadcastRoute: typeof AdminBroadcastRoute
   AdminCategoriesRoute: typeof AdminCategoriesRoute
+  AdminContentRoute: typeof AdminContentRoute
   AdminIncomeRoute: typeof AdminIncomeRoute
   AdminNoticesRoute: typeof AdminNoticesRoute
+  AdminOrdersRoute: typeof AdminOrdersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminProductsRoute: typeof AdminProductsRouteWithChildren
+  AdminSupportRoute: typeof AdminSupportRoute
+  AdminTransactionsRoute: typeof AdminTransactionsRoute
+  AdminUsersRoute: typeof AdminUsersRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminBrandingRoute: AdminBrandingRoute,
+  AdminBroadcastRoute: AdminBroadcastRoute,
   AdminCategoriesRoute: AdminCategoriesRoute,
+  AdminContentRoute: AdminContentRoute,
   AdminIncomeRoute: AdminIncomeRoute,
   AdminNoticesRoute: AdminNoticesRoute,
+  AdminOrdersRoute: AdminOrdersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminProductsRoute: AdminProductsRouteWithChildren,
+  AdminSupportRoute: AdminSupportRoute,
+  AdminTransactionsRoute: AdminTransactionsRoute,
+  AdminUsersRoute: AdminUsersRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

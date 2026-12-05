@@ -19,7 +19,7 @@ export function renderMarkdown(source:string):string{
   if(line.startsWith("```")){closeList();if(code){html+=`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`;codeLines=[];code=false}else code=true;continue}
   if(code){codeLines.push(line);continue}
   const ul=line.match(/^[-*]\s+(.+)/);const ol=line.match(/^\d+\.\s+(.+)/);
-  if(ul||ol){const type=ul?"ul":"ol";if(list!==type){closeList();html+=`<${type}>`;list=type}html+=`<li>${inline((ul||ol)![1])}</li>`;continue}
+  const item=ul||ol;if(item){const type=ul?"ul":"ol";if(list!==type){closeList();html+=`<${type}>`;list=type}html+=`<li>${inline(item[1]??"")}</li>`;continue}
   closeList();
   if(/^#\s/.test(line))html+=`<h2>${inline(line.slice(2))}</h2>`;
   else if(/^##\s/.test(line))html+=`<h3>${inline(line.slice(3))}</h3>`;

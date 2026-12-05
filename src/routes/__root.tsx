@@ -15,6 +15,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { StoreProvider } from "@/lib/store";
 import { Toaster } from "@/components/ui/sonner";
 import { Header, Footer } from "@/components/market/layout";
+import { api } from "@/lib/api";
+import { applyAccent, DEFAULT_ACCENT } from "@/lib/theme";
 
 function NotFoundComponent() {
   return (
@@ -121,6 +123,22 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function ThemeEffect() {
+  useEffect(() => {
+    let active = true;
+    api<{ accent_color?: string }>("/site-settings")
+      .then((settings) => { if (active) applyAccent(settings.accent_color || DEFAULT_ACCENT); })
+      .catch(() => applyAccent(DEFAULT_ACCENT));
+    const onChange = (event: Event) => {
+      const color = (event as CustomEvent<string>).detail;
+      applyAccent(color);
+    };
+    window.addEventListener("grey:accent", onChange);
+    return () => { active = false; window.removeEventListener("grey:accent", onChange); };
+  }, []);
+  return null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -128,6 +146,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <StoreProvider>
+        <ThemeEffect />
         <Header />
         <div className="mx-auto max-w-[1280px] px-3 py-3">
           <Outlet />

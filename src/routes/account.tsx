@@ -54,10 +54,10 @@ function AccountDashboard() {
     <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
       <div className="space-y-3">
         <Panel title="Recent orders" right={<Link to="/orders" className="btn btn-sm">View all</Link>}>
-          {summary?.recent_orders.length ? <table className="tbl"><thead><tr><th>Order</th><th>Total</th><th>Status</th><th>Date</th></tr></thead><tbody>{summary.recent_orders.map((order)=><tr key={order.id}><td className="mono"><Link to="/orders/$id" params={{id:order.id}}>{order.id}</Link></td><td className="mono">${order.total_usd.toFixed(2)}</td><td><StatusText s={order.status}/></td><td className="mono">{order.created_at}</td></tr>)}</tbody></table> : <p className="text-[12px] text-muted-foreground">No orders yet.</p>}
+          {summary?.recent_orders.length ? <div className="tbl-scroll"><table className="tbl"><thead><tr><th>Order</th><th>Total</th><th>Status</th><th>Date</th></tr></thead><tbody>{summary.recent_orders.map((order)=><tr key={order.id}><td className="mono whitespace-nowrap"><Link to="/orders/$id" params={{id:order.id}}>{order.id}</Link></td><td className="mono">${order.total_usd.toFixed(2)}</td><td><StatusText s={order.status}/></td><td className="mono whitespace-nowrap">{order.created_at}</td></tr>)}</tbody></table></div> : <p className="text-[12px] text-muted-foreground">No orders yet.</p>}
         </Panel>
         <Panel title="Recent support tickets" right={<Link to="/support" className="btn btn-sm">Open support</Link>}>
-          {summary?.recent_tickets.length ? <table className="tbl"><thead><tr><th>ID</th><th>Subject</th><th>Status</th></tr></thead><tbody>{summary.recent_tickets.map((ticket)=><tr key={ticket.id}><td className="mono">{ticket.id}</td><td>{ticket.subject}</td><td><StatusText s={ticket.status}/></td></tr>)}</tbody></table> : <p className="text-[12px] text-muted-foreground">No support tickets.</p>}
+          {summary?.recent_tickets.length ? <div className="tbl-scroll"><table className="tbl"><thead><tr><th>ID</th><th>Subject</th><th>Status</th></tr></thead><tbody>{summary.recent_tickets.map((ticket)=><tr key={ticket.id}><td className="mono whitespace-nowrap">{ticket.id}</td><td className="break-words">{ticket.subject}</td><td><StatusText s={ticket.status}/></td></tr>)}</tbody></table></div> : <p className="text-[12px] text-muted-foreground">No support tickets.</p>}
         </Panel>
       </div>
 

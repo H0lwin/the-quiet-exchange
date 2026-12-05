@@ -40,13 +40,15 @@ function SearchPage() {
   const navigate = Route.useNavigate();
   const [remoteListings, setRemoteListings] = useState<Listing[]>([]);
   const [loadError, setLoadError] = useState("");
+  const [vendorLevels, setVendorLevels] = useState<Record<string, number>>({});
   useEffect(() => { const params = new URLSearchParams(); if (s.q) params.set("q", s.q); if (s.cat) params.set("category", s.cat); api<Listing[]>(`/listings${params.size ? `?${params}` : ""}`).then(setRemoteListings).catch((e: unknown) => setLoadError(e instanceof Error ? e.message : "Could not load listings")); }, [s.q, s.cat]);
+  useEffect(() => { api<{ name: string; level: number }[]>("/vendors").then((items) => setVendorLevels(Object.fromEntries(items.map((item) => [item.name, item.level])))).catch(() => undefined); }, []);
   let items = remoteListings.filter((l) =>
     (!s.q || true) &&
     (!s.cat || l.cat === s.cat) && (!s.sub || l.sub === s.sub) &&
     (s.min === undefined || l.price >= s.min) && (s.max === undefined || l.price <= s.max) &&
     (!s.from || l.from === s.from) && (!s.to || l.to.includes(s.to) || l.to === "Worldwide") &&
-    (!s.lvl || (getVendor(l.vendor)?.level ?? 0) >= s.lvl) &&
+    (!s.lvl || (vendorLevels[l.vendor] ?? getVendor(l.vendor)?.level ?? 0) >= s.lvl) &&
     (!s.esc || (s.esc === "escrow" ? l.escrow : l.fe)));
   const sort = s.sort ?? "new";
   items = [...items].sort((a, b) => sort === "plh" ? a.price - b.price : sort === "phl" ? b.price - a.price : sort === "rated" ? b.rating - a.rating : sort === "sold" ? b.sold - a.sold : b.posted.localeCompare(a.posted));

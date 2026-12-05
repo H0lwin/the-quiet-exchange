@@ -41,7 +41,13 @@ export const vendors: Vendor[] = vRaw.map(([name, level, rating, sales, trust, j
 }));
 export const getVendor = (n: string) => vendors.find((v) => v.name === n);
 
-export type Listing = { id: string; title: string; cat: string; sub: string; vendor: string; price: number; stock: number; sold: number; from: string; to: string; escrow: boolean; fe: boolean; posted: string; rating: number; desc: string };
+export type ListingVendorProfile = { level: number; rating: number; sales: number; joined: string; online: boolean; lastSeen: string; desc: string; pgp: string; shipsFrom: string };
+export type Listing = {
+  id: string; title: string; cat: string; sub: string; vendor: string; price: number; stock: number; sold: number;
+  from: string; to: string; escrow: boolean; fe: boolean; posted: string; rating: number; desc: string;
+  images?: { url: string; sort_order: number; is_primary: number }[];
+  refundPolicy?: string; digitalDelivery?: string; vendorProfile?: ListingVendorProfile;
+};
 const titles: [string, string, string][] = [
   ["Complete Privacy Handbook 2026 Edition (PDF, 340 pages)", "guides", "privacy"],
   ["Python Automation Scripts Bundle v4", "software", "scripts"],
@@ -105,11 +111,13 @@ export const usdToXmr = (u: number) => (u / XMR_USD).toFixed(4);
 const comments = ["Fast delivery, exactly as described. Thanks.", "Good vendor, will order again.", "Took a bit longer than expected but vendor communicated well.", "A+ stealth and quality.", "Item works. 5/5", "Second order, consistent as always.", "Had a small issue, vendor resolved it quickly.", "Decent, nothing special.", "Instructions were clear. Recommended.", "Slow responses but product is fine."];
 const masks = ["u***r", "k***9", "a***x", "m***t", "z***e", "p***2", "r***n", "j***o", "b***7", "t***s"];
 export type Review = { date: string; rating: number; comment: string; buyer: string; item: string };
-export const reviewsFor = (seed: number, n = 8): Review[] =>
-  Array.from({ length: n }, (_, k) => {
+export const reviewsFor = (rawSeed: number, n = 8): Review[] => {
+  const seed = Number.isFinite(rawSeed) ? Math.abs(Math.trunc(rawSeed)) : 0;
+  return Array.from({ length: n }, (_, k) => {
     const j = (seed * 3 + k * 7) % 10;
     return { date: `2026-${String(11 - (k % 3)).padStart(2, "0")}-${String(27 - k * 3 > 0 ? 27 - k * 3 : 2).padStart(2, "0")} ${String(8 + k).padStart(2, "0")}:${String((k * 17) % 60).padStart(2, "0")}`, rating: j === 9 ? 3 : j === 7 ? 4 : 5, comment: comments[j]!, buyer: masks[(seed + k) % 10]!, item: listings[(seed + k * 5) % listings.length]!.title };
   });
+};
 
 export type OrderStatus = "Awaiting Payment" | "In Escrow" | "Shipped" | "Finalized" | "Disputed" | "Cancelled";
 export type Order = { id: string; vendor: string; listingId: string; item: string; qty: number; usd: number; status: OrderStatus; date: string; coin: "BTC" | "XMR" };

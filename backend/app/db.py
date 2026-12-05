@@ -1,4 +1,5 @@
 import sqlite3
+import time
 from pathlib import Path
 
 from flask import current_app, g
@@ -133,6 +134,13 @@ def init_db():
       order_id TEXT NOT NULL, listing_id TEXT NOT NULL, title TEXT NOT NULL, quantity INTEGER NOT NULL, unit_price REAL NOT NULL,
       FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id TEXT NOT NULL, user_id INTEGER,
+      buyer_name TEXT NOT NULL, rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+      comment TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(listing_id) REFERENCES listings(id) ON DELETE CASCADE,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
+    );
     """)
     # Expand legacy wallet and transaction CHECK constraints without losing existing rows.
     for table, create_sql in (
@@ -179,6 +187,39 @@ def init_db():
         category_id = db.execute("SELECT id FROM categories WHERE slug=?", (category,)).fetchone()[0]
         db.execute("""INSERT OR IGNORE INTO listings(id,title,description,category_id,vendor_id,price_usd,stock,status,created_at)
           VALUES (?,?,?,?,?,?,?,?,?)""", (f"L{10423 + i * 131}", title, f"{title}. Delivered digitally after simulated checkout.", category_id, vendor_id, round(((i * 37) % 90) + 4.99, 2), 0 if i % 9 == 4 else 5 + ((i * 13) % 240), "active", f"2026-11-{28 - (i % 27):02d} 12:00:00"))
+    review_comments = (
+        "Fast delivery, exactly as described. Thanks.",
+        "Good vendor, will order again.",
+        "Took a bit longer than expected but the vendor communicated well.",
+        "A+ quality and clear instructions.",
+        "Item works. 5/5",
+        "Second order, consistent as always.",
+        "Had a small issue, vendor resolved it quickly.",
+        "Decent, nothing special.",
+        "Instructions were clear. Recommended.",
+        "Slow responses but the product is fine.",
+    )
+    review_masks = ("u***r", "k***9", "a***x", "m***t", "z***e", "p***2", "r***n", "j***o", "b***7", "t***s")
+    if db.execute("SELECT COUNT(*) FROM reviews").fetchone()[0] == 0:
+        for listing_index, listing_row in enumerate(db.execute("SELECT id FROM listings ORDER BY id").fetchall()):
+            for offset in range(3 + (listing_index % 3)):
+                score = 5 if (listing_index + offset) % 8 else 4
+                if (listing_index * 7 + offset) % 19 == 0:
+                    score = 3
+                month = 11 - ((listing_index + offset) % 3)
+                day = 2 + ((listing_index * 5 + offset * 7) % 26)
+                hour = 8 + ((listing_index + offset * 3) % 12)
+                minute = (listing_index * 17 + offset * 11) % 60
+                db.execute(
+                    "INSERT INTO reviews(listing_id,buyer_name,rating,comment,created_at) VALUES (?,?,?,?,?)",
+                    (
+                        listing_row["id"],
+                        review_masks[(listing_index * 3 + offset) % len(review_masks)],
+                        score,
+                        review_comments[(listing_index * 7 + offset * 3) % len(review_comments)],
+                        f"2026-{month:02d}-{day:02d} {hour:02d}:{minute:02d}:00",
+                    ),
+                )
     pages = (("rules","Rules","Use the service lawfully. Do not reuse passwords. Keep your recovery information offline."),("faq","FAQ","Q: How do I contact support?\nA: Open a support ticket from your account."),("mirrors","Mirrors","Verify mirror addresses through the PGP key before use."),("canary","Canary","-----BEGIN SIGNED MESSAGE-----\nDevelopment canary. No production assurance.\n-----END SIGNED MESSAGE-----"),("pgp","PGP Key","-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nDEVELOPMENT KEY — NOT FOR PRODUCTION USE\n\n-----END PGP PUBLIC KEY BLOCK-----"))
     for slug, title, content in pages: db.execute("INSERT OR IGNORE INTO content_pages(slug,title,content) VALUES (?,?,?)", (slug,title,content))
     db.execute("INSERT OR IGNORE INTO announcements(id,title,text,active) VALUES (1,'Scheduled maintenance','Scheduled maintenance Dec 5, 02:00-03:00 UTC.',1)")
@@ -202,4 +243,7 @@ def init_db():
     ):
         if name not in listing_columns:
             db.execute(f"ALTER TABLE listings ADD COLUMN {name} {definition}")
+    seeded_at = str(int(time.time()))
+    db.execute("INSERT OR IGNORE INTO site_settings(key,value) VALUES ('fake_orders_anchor', ?)", (seeded_at,))
+    db.execute("INSERT OR IGNORE INTO site_settings(key,value) VALUES ('fake_uptime_set_at', ?)", (seeded_at,))
     db.commit()
