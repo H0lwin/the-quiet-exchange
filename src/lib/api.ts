@@ -1,5 +1,11 @@
-/** Flask API client. Set VITE_API_URL for a deployed API; development defaults to Flask's local port. */
-const API_URL = (import.meta.env["VITE_API_URL"] ?? "http://127.0.0.1:5000").replace(/\/$/, "");
+/**
+ * Flask API client. Set VITE_API_URL for a separately hosted API. When it is
+ * unset, production uses the same origin (reverse proxy) and development falls
+ * back to Flask's local port.
+ */
+const API_URL = (
+  import.meta.env["VITE_API_URL"] ?? (import.meta.env.PROD ? "" : "http://127.0.0.1:5000")
+).replace(/\/$/, "");
 
 export type ApiUser = { id: number; username: string; role: "buyer" | "vendor" | "admin"; created_at: string };
 export type AuthResponse = { token: string; user: ApiUser };

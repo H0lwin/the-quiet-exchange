@@ -1,6 +1,14 @@
+import os
+
 from app import create_app
 
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    environment = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "development")).lower()
+    debug = environment not in {"production", "prod"} and os.getenv("FLASK_DEBUG", "1") == "1"
+    app.run(
+        host=os.getenv("HOST", "127.0.0.1"),
+        port=int(os.getenv("PORT", "5000")),
+        debug=debug,
+    )

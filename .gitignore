@@ -22,6 +22,10 @@ dist-ssr
 
 # Local runtime data
 instance/
+backend/backups/
+
+# Real production secrets (examples end in .example and stay tracked)
+.env.production
 
 # Editor directories and files
 .vscode/*

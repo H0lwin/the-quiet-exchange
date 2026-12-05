@@ -10,9 +10,14 @@ def get_db():
     if "db" not in g:
         path = current_app.config["DATABASE_PATH"]
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        g.db = sqlite3.connect(path)
+        g.db = sqlite3.connect(path, timeout=10)
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
+        # Concurrent readers plus short writes: WAL and a busy timeout keep the
+        # API responsive when the admin panel writes while shoppers read.
+        g.db.execute("PRAGMA journal_mode = WAL")
+        g.db.execute("PRAGMA synchronous = NORMAL")
+        g.db.execute("PRAGMA busy_timeout = 5000")
     return g.db
 
 
@@ -168,13 +173,57 @@ def init_db():
             db.execute(f"DROP TABLE {table}")
             db.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
             db.execute("PRAGMA foreign_keys = ON")
-    # Idempotent development fixtures. They use the exact neutral categories used by the frontend.
-    accounts = (("admin", "admin"), ("vendor_demo", "vendor"), ("buyer_demo", "buyer"), ("NorthByte", "vendor"), ("quietmerchant", "vendor"), ("d3ltaR", "vendor"), ("oakandash", "vendor"), ("papertrail", "vendor"), ("m0nolith", "vendor"), ("fernlake", "vendor"), ("coldstorage", "vendor"), ("sable_and_co", "vendor"), ("greywolf_supply", "vendor"))
-    for username, role in accounts:
-        db.execute("INSERT OR IGNORE INTO users (username,password_hash,role) VALUES (?,?,?)", (username, generate_password_hash("change-me-now"), role))
+    listing_columns = {row[1] for row in db.execute("PRAGMA table_info(listings)")}
+    for name, definition in (
+        ("ships_from", "TEXT NOT NULL DEFAULT 'Worldwide'"),
+        ("ships_to", "TEXT NOT NULL DEFAULT 'Worldwide'"),
+        ("escrow", "INTEGER NOT NULL DEFAULT 1"),
+        ("finalize_early", "INTEGER NOT NULL DEFAULT 0"),
+        ("refund_policy", "TEXT NOT NULL DEFAULT ''"),
+        ("digital_delivery", "TEXT NOT NULL DEFAULT 'Digital delivery after payment confirmation.'"),
+    ):
+        if name not in listing_columns:
+            db.execute(f"ALTER TABLE listings ADD COLUMN {name} {definition}")
+
+    seeded_at = str(int(time.time()))
+    db.execute("INSERT OR IGNORE INTO site_settings(key,value) VALUES ('fake_orders_anchor', ?)", (seeded_at,))
+    db.execute("INSERT OR IGNORE INTO site_settings(key,value) VALUES ('fake_uptime_set_at', ?)", (seeded_at,))
+
+    # Neutral categories are part of the schema-level defaults, so a production
+    # database starts with the same navigation as the demo database.
     category_rows = (("digital-goods", "Digital Goods"), ("software", "Software"), ("guides", "Guides & Tutorials"), ("services", "Services"), ("accounts", "Accounts"), ("other", "Other"))
     for index, (slug, name) in enumerate(category_rows):
         db.execute("INSERT OR IGNORE INTO categories (slug,name,sort_order) VALUES (?,?,?)", (slug, name, index))
+
+    demo = bool(current_app.config.get("DEMO_DATA", True))
+    if demo:
+        # Idempotent development fixtures. They use the exact neutral categories
+        # used by the frontend and share one well-known password.
+        accounts = (("admin", "admin"), ("vendor_demo", "vendor"), ("buyer_demo", "buyer"), ("NorthByte", "vendor"), ("quietmerchant", "vendor"), ("d3ltaR", "vendor"), ("oakandash", "vendor"), ("papertrail", "vendor"), ("m0nolith", "vendor"), ("fernlake", "vendor"), ("coldstorage", "vendor"), ("sable_and_co", "vendor"), ("greywolf_supply", "vendor"))
+    else:
+        # Production bootstraps exactly one administrator, and only when the
+        # database does not already contain one.
+        accounts = ()
+        if not db.execute("SELECT 1 FROM users WHERE role='admin'").fetchone():
+            admin_password = str(current_app.config.get("ADMIN_PASSWORD", ""))
+            if len(admin_password) < 12:
+                raise RuntimeError("ADMIN_PASSWORD (12+ characters) is required to create the first production administrator")
+            admin_username = str(current_app.config.get("ADMIN_USERNAME", "admin")).strip() or "admin"
+            accounts = ((admin_username, "admin"),)
+    for username, role in accounts:
+        password = "change-me-now" if demo else str(current_app.config.get("ADMIN_PASSWORD", ""))
+        db.execute("INSERT OR IGNORE INTO users (username,password_hash,role) VALUES (?,?,?)", (username, generate_password_hash(password), role))
+
+    if not demo:
+        # First-run placeholders keep the public content pages reachable until an
+        # administrator replaces them. No demo vendors, listings, orders or
+        # wallets are created in production.
+        pages = (("rules", "Rules", "Add the marketplace rules in Admin → Content."), ("faq", "FAQ", "Add the FAQ in Admin → Content."), ("mirrors", "Mirrors", "Publish the signed mirror list in Admin → Content."), ("canary", "Canary", "Publish the signed canary in Admin → Content."), ("pgp", "PGP Key", "Publish the marketplace PGP key in Admin → Content."))
+        for slug, title, content in pages:
+            db.execute("INSERT OR IGNORE INTO content_pages(slug,title,content) VALUES (?,?,?)", (slug, title, content))
+        db.commit()
+        return
+
     vendor_rows = (("greywolf_supply",5,99.2,4812,97,"Worldwide"),("NorthByte",4,98.7,2290,93,"EU"),("quietmerchant",4,97.9,1876,91,"US"),("d3ltaR",3,96.4,903,86,"Worldwide"),("oakandash",3,98.1,1104,89,"UK"),("papertrail",2,94.6,341,78,"EU"),("m0nolith",5,99.6,6320,98,"Worldwide"),("fernlake",2,92.3,188,71,"CA"),("coldstorage",3,97.0,760,84,"US"),("sable_and_co",1,89.5,47,60,"AU"))
     for name, level, rating, sales, trust, origin in vendor_rows:
         uid = db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]
@@ -232,18 +281,4 @@ def init_db():
     db.execute("INSERT OR IGNORE INTO messages(id,conversation_id,sender_id,body) VALUES (1,'C-DEMO-001',?,?)", (admin_id, "Welcome. Read the rules and never share personal information."))
     db.execute("INSERT OR IGNORE INTO tickets(id,user_id,subject,status) VALUES ('T-21007',?,?,'Open')", (buyer_id, "Cannot enable 2FA"))
     db.execute("INSERT OR IGNORE INTO ticket_messages(id,ticket_id,sender_id,body) VALUES (1,'T-21007',?,?)", (buyer_id, "This is a seeded development support ticket."))
-    listing_columns = {row[1] for row in db.execute("PRAGMA table_info(listings)")}
-    for name, definition in (
-        ("ships_from", "TEXT NOT NULL DEFAULT 'Worldwide'"),
-        ("ships_to", "TEXT NOT NULL DEFAULT 'Worldwide'"),
-        ("escrow", "INTEGER NOT NULL DEFAULT 1"),
-        ("finalize_early", "INTEGER NOT NULL DEFAULT 0"),
-        ("refund_policy", "TEXT NOT NULL DEFAULT ''"),
-        ("digital_delivery", "TEXT NOT NULL DEFAULT 'Digital delivery after payment confirmation.'"),
-    ):
-        if name not in listing_columns:
-            db.execute(f"ALTER TABLE listings ADD COLUMN {name} {definition}")
-    seeded_at = str(int(time.time()))
-    db.execute("INSERT OR IGNORE INTO site_settings(key,value) VALUES ('fake_orders_anchor', ?)", (seeded_at,))
-    db.execute("INSERT OR IGNORE INTO site_settings(key,value) VALUES ('fake_uptime_set_at', ?)", (seeded_at,))
     db.commit()
